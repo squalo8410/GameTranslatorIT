@@ -133,7 +133,11 @@ public partial class SettingsWindow : Window
         }
 
         var index = _settings.CaptureRegions.IndexOf(region);
-        var selector = new RegionSelectorWindow(area, _settings.CaptureRegions, index) { Owner = this };
+        var selector = new RegionSelectorWindow(area, _settings.CaptureRegions, index, deleted =>
+        {
+            _settings.CaptureRegions.Remove(deleted);
+            _settings.RegionCount = _settings.CaptureRegions.Count;
+        }) { Owner = this };
         if (selector.ShowDialog() == true) _settings.UseCaptureRegions = true;
     }
 

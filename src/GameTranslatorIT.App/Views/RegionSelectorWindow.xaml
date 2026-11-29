@@ -29,7 +29,7 @@
 
             <StackPanel Grid.Row="0" Margin="0,0,0,10">
                 <DockPanel LastChildFill="False" Margin="0,0,0,8">
-                    <TextBlock Text="Spostalo con il trascinamento o con X/Y, cambia dimensione con le maniglie o con larghezza/altezza."
+                    <TextBlock Text="Spostalo con il trascinamento o con X/Y, cambia dimensione con le maniglie o con larghezza/altezza. Tasto destro su un riquadro: eliminalo."
                                Foreground="#FFFFFFFF" FontSize="14" FontWeight="SemiBold"
                                VerticalAlignment="Center" Margin="0,0,16,0" />
                     <ComboBox x:Name="RegionCombo" Width="180" DisplayMemberPath="Name"
@@ -65,6 +65,7 @@
 
             <Canvas x:Name="SelectionCanvas" Grid.Row="1" Background="Transparent"
                     MouseLeftButtonDown="Canvas_MouseLeftButtonDown"
+                    MouseRightButtonDown="Canvas_MouseRightButtonDown"
                     MouseMove="Canvas_MouseMove"
                     MouseLeftButtonUp="Canvas_MouseLeftButtonUp">
                 <Image x:Name="Preview" Stretch="None" IsHitTestVisible="False" />
@@ -72,7 +73,8 @@
                         BorderBrush="#FFFF9A2E" BorderThickness="3" Background="#33FF9A2E" />
                 <Border x:Name="SelectionFrame" Visibility="Collapsed" Cursor="SizeAll"
                         BorderBrush="#FFFF9A2E" BorderThickness="3" Background="#22FF9A2E"
-                        MouseLeftButtonDown="Frame_MouseLeftButtonDown">
+                        MouseLeftButtonDown="Frame_MouseLeftButtonDown"
+                        MouseRightButtonDown="Frame_MouseRightButtonDown">
                     <Grid>
                         <Border Style="{StaticResource ResizeGrip}" Tag="NW" />
                         <Border Style="{StaticResource ResizeGrip}" Tag="NE" HorizontalAlignment="Right" Cursor="SizeNESW" />

@@ -1624,7 +1624,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
         Dispatch(() =>
         {
-            var selector = new RegionSelectorWindow(area, Settings.CaptureRegions, index)
+            var selector = new RegionSelectorWindow(area, Settings.CaptureRegions, index,
+                r => DeleteRegion(r, askConfirmation: false))
             {
                 Owner = Application.Current.MainWindow
             };
@@ -1724,7 +1725,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     /// RegionCount prima di salvare (altrimenti EnsureCaptureRegions la ricrea) e
     /// azzera lo stato di pipeline/overlay/voce. Le altre selezioni non cambiano.
     /// </summary>
-    public void DeleteRegion(CaptureRegionConfig? region)
+    public void DeleteRegion(CaptureRegionConfig? region, bool askConfirmation = true)
     {
         if (_updateApplyRunning || _languageInstallRunning)
         {
@@ -1749,11 +1750,14 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             return;
         }
 
-        var confirm = MessageBox.Show(Application.Current.MainWindow,
-            $"Eliminare la selezione '{region.Name}' ({region.Coordinates})?\n\n" +
-            "Le altre selezioni restano invariate. Questa operazione non è annullabile.",
-            "Elimina selezione", MessageBoxButton.YesNo, MessageBoxImage.Question);
-        if (confirm != MessageBoxResult.Yes) return;
+        if (askConfirmation)
+        {
+            var confirm = MessageBox.Show(Application.Current.MainWindow,
+                $"Eliminare la selezione '{region.Name}' ({region.Coordinates})?\n\n" +
+                "Le altre selezioni restano invariate. Questa operazione non è annullabile.",
+                "Elimina selezione", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (confirm != MessageBoxResult.Yes) return;
+        }
 
         var id = region.Id;
         var name = region.Name;

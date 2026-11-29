@@ -21,6 +21,7 @@ public sealed partial class RegionSelectorWindow : Window
 {
     private readonly ScreenRect _area;
     private readonly ObservableCollection<CaptureRegionConfig> _regions;
+    private readonly Action<CaptureRegionConfig>? _deleteRegion;
     private readonly GdiScreenCapture _capture = new();
     private readonly List<Border> _outlines = new();
     private readonly double _imageLeft;
@@ -35,11 +36,13 @@ public sealed partial class RegionSelectorWindow : Window
     private SubtitleRegion _interactionRegion = new(0, 0, 0, 0);
     private SubtitleRegion _renderedRegion = new(0, 0, 0, 0);
 
-    public RegionSelectorWindow(ScreenRect area, ObservableCollection<CaptureRegionConfig> regions, int selectedIndex)
+    public RegionSelectorWindow(ScreenRect area, ObservableCollection<CaptureRegionConfig> regions, int selectedIndex,
+        Action<CaptureRegionConfig>? deleteRegion = null)
     {
         InitializeComponent();
         _area = area;
         _regions = regions;
+        _deleteRegion = deleteRegion;
         _selectedIndex = Math.Clamp(selectedIndex, 0, Math.Max(0, regions.Count - 1));
 
         var virtualLeft = SystemParameters.VirtualScreenLeft;
@@ -171,6 +174,63 @@ public sealed partial class RegionSelectorWindow : Window
     {
         if (e.ChangedButton != MouseButton.Left || CurrentRegion is null) return;
         StartInteraction("move", e);
+    }
+
+    private void Frame_MouseRightButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton != MouseButton.Right) return;
+        DeleteRegionAt(_selectedIndex);
+        e.Handled = true;
+    }
+
+    private void Canvas_MouseRightButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton != MouseButton.Right) return;
+        var index = RegionAt(e.GetPosition(SelectionCanvas));
+        if (index >= 0) DeleteRegionAt(index);
+        e.Handled = true;
+    }
+
+    /// <summary>Indice del riquadro che contiene il punto, compresi quelli non selezionati.</summary>
+    private int RegionAt(Point point)
+    {
+        for (var i = 0; i < _regions.Count; i++)
+        {
+            var config = _regions[i];
+            if (config.Width <= 0 || config.Height <= 0) continue;
+            var left = _imageLeft + config.Left * _area.Width;
+            var top = _imageTop + config.Top * _area.Height;
+            var right = left + config.Width * _area.Width;
+            var bottom = top + config.Height * _area.Height;
+            if (point.X >= left && point.X <= right && point.Y >= top && point.Y <= bottom) return i;
+        }
+        return -1;
+    }
+
+    private void DeleteRegionAt(int index)
+    {
+        if (index < 0 || index >= _regions.Count) return;
+        var region = _regions[index];
+
+        if (_regions.Count <= 1)
+        {
+            MessageBox.Show(this, "Non si può eliminare l'unica selezione rimasta.", "Elimina selezione",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        var confirm = MessageBox.Show(this,
+            $"Eliminare la selezione '{region.Name}' ({region.Coordinates})?\n\n" +
+            "Le altre selezioni restano invariate. Questa operazione non è annullabile.",
+            "Elimina selezione", MessageBoxButton.YesNo, MessageBoxImage.Question);
+        if (confirm != MessageBoxResult.Yes) return;
+
+        if (_deleteRegion is not null) _deleteRegion(region);
+        else _regions.Remove(region);
+
+        _selectedIndex = Math.Clamp(index, 0, Math.Max(0, _regions.Count - 1));
+        RegionCombo.SelectedIndex = _selectedIndex;
+        DrawOutlines();
     }
 
     private void Grip_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
