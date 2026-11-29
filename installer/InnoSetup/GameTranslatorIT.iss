@@ -38,10 +38,11 @@ Name: "italian"; MessagesFile: "compiler:Languages\Italian.isl"
 [Files]
 Source: "..\..\dist\GameTranslatorIT\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\LibreTranslate\SetupLibreTranslate.ps1"; DestDir: "{app}\tools"; Flags: ignoreversion
+Source: "..\..\src\GameTranslatorIT.App\Resources\GameTranslatorIT.ico"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
-Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
+Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\GameTranslatorIT.ico"; IconIndex: 0
+Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\GameTranslatorIT.ico"; IconIndex: 0; Tasks: desktopicon
 
 [Tasks]
 Name: "desktopicon"; Description: "Crea una icona sul desktop"; GroupDescription: "Icone:"

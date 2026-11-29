@@ -178,6 +178,14 @@
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
                                         <Border Background="#18FFFFFF" CornerRadius="4" Padding="6" Margin="0,0,0,4">
+                                            <Border.ContextMenu>
+                                                <ContextMenu>
+                                                    <MenuItem Header="Elimina selezione"
+                                                              Command="{Binding DataContext.DeleteRegionCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                              CommandParameter="{Binding}"
+                                                              ToolTip="Rimuove definitivamente questa selezione" />
+                                                </ContextMenu>
+                                            </Border.ContextMenu>
                                             <Grid>
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="Auto" />
