@@ -264,6 +264,20 @@ public sealed partial class RegionSelectorWindow : Window
     private void Canvas_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
         if (e.ChangedButton != MouseButton.Left || _interacting) return;
+
+        // Un riquadro non selezionato deve diventare subito spostabile:
+        // cliccarci sopra lo seleziona e avvia lo spostamento invece di
+        // disegnarne uno nuovo.
+        var hit = RegionAt(e.GetPosition(SelectionCanvas));
+        if (hit >= 0 && hit != _selectedIndex)
+        {
+            _selectedIndex = hit;
+            RegionCombo.SelectedIndex = hit;
+            DrawOutlines();
+            StartInteraction("move", e);
+            return;
+        }
+
         _dragging = true;
         _start = e.GetPosition(SelectionCanvas);
         Canvas.SetLeft(SelectionRect, _start.X);
