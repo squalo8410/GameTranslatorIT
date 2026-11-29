@@ -53,6 +53,8 @@ public sealed class LanguageInstallService
                 "Python non trovato. Installa il motore LibreTranslate locale dall'installer " +
                 "oppure imposta il percorso di python.exe in Impostazioni > Lingue.");
 
+        LocalRuntimeLocator.EnsurePackagesDirectory(runtime.ArgosPackagesDirectory);
+
         var workDirectory = Path.Combine(Path.GetTempPath(), "GameTranslatorIT", "Languages");
         Directory.CreateDirectory(workDirectory);
 
@@ -114,6 +116,15 @@ public sealed class LanguageInstallService
                 continue;
             }
 
+            if (kind == "AVVISO")
+            {
+                progress?.Report(new LanguageInstallProgress(completed, languages.Count,
+                    languages.Count > 0 ? languages[0].DisplayName : string.Empty,
+                    parts.Length > 3 ? string.Join('|', parts.Skip(3)) : "Avviso dall'installatore lingue.",
+                    succeeded.Count, failed.Count));
+                continue;
+            }
+
             if (kind is not ("OK" or "SKIP" or "ERRORE")) continue;
 
             if (!outcomes.TryGetValue(name, out var list))
@@ -160,6 +171,7 @@ public sealed class LanguageInstallService
 
     private const string PythonScript = """
         import json
+        import os
         import sys
         import time
         from argostranslate import package
@@ -167,8 +179,17 @@ public sealed class LanguageInstallService
         with open(sys.argv[1], 'r', encoding='utf-8') as handle:
             languages = json.load(handle)
 
-        package.update_package_index()
-        available = {(p.from_code, p.to_code): p for p in package.get_available_packages()}
+        try:
+            package.update_package_index()
+        except Exception as exc:
+            # L'indice scaricato in precedenza resta valido: non blocchiamo
+            # l'installazione solo per un errore di rete momentaneo.
+            print('AVVISO|-|-|Indice Argos non aggiornato: %s' % exc, flush=True)
+        try:
+            available = {(p.from_code, p.to_code): p for p in package.get_available_packages()}
+        except Exception as exc:
+            print('AVVISO|-|-|Indice Argos non disponibile: %s' % exc, flush=True)
+            available = {}
         installed = {(p.from_code, p.to_code) for p in package.get_installed_packages()}
 
         for language in languages:
@@ -188,7 +209,15 @@ public sealed class LanguageInstallService
                 last_error = ''
                 for attempt in range(3):
                     try:
-                        model.install_from_path(model.download())
+                        if hasattr(model, 'install'):
+                            model.install()
+                        else:
+                            downloaded = model.download()
+                            package.install_from_path(downloaded)
+                            try:
+                                os.remove(downloaded)
+                            except OSError:
+                                pass
                         installed.add(key)
                         print('OK|%s|%s|%s' % (source, target, name), flush=True)
                         break

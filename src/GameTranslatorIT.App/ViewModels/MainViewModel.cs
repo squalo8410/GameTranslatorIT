@@ -31,6 +31,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private DispatcherTimer? _languageRefreshTimer;
     private bool _languageRefreshRunning;
     private bool _autoStartAttempted;
+    private bool _staleTranslationProcessesCleaned;
     private string? _lastProbeBaseUrl;
     private string? _lastLanguageSignature;
     private bool _isRefreshingLanguageOptions;
@@ -231,7 +232,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         get => Settings.RegionCount;
         set
         {
-            var clamped = Math.Clamp(value, 1, 12);
+            var clamped = Math.Clamp(value, 0, 12);
             if (Settings.RegionCount == clamped) return;
             Settings.RegionCount = clamped;
             Settings.EnsureCaptureRegions();
@@ -314,7 +315,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public RelayCommand RetryFailedLanguagesCommand { get; }
 
     /// <summary>Valori disponibili per il numero di riquadri nel pannello di controllo.</summary>
-    public IEnumerable<int> RegionCounts => Enumerable.Range(1, 12);
+    public IEnumerable<int> RegionCounts => Enumerable.Range(0, 13);
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -1068,6 +1069,97 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
+    /// <summary>
+    /// Rimuove i vecchi processi LibreTranslate rimasti orfani: occupano la porta
+    /// e impediscono all'app di avviare il servizio con la cartella modelli corretta.
+    /// Vengono toccati solo processi Python/LibreTranslate della cartella dell'app
+    /// oppure quelli che ascoltano sulla porta configurata.
+    /// </summary>
+    private void CleanStaleTranslationProcesses(string host, int port)
+    {
+        if (_staleTranslationProcessesCleaned) return;
+        _staleTranslationProcessesCleaned = true;
+
+        var listeningPids = GetListeningPids(port);
+        var localRuntime = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "GameTranslatorIT", "LibreTranslate");
+        var portableRuntime = Path.Combine(AppContext.BaseDirectory, "Runtime", "LibreTranslate");
+        var ownPid = _translationProcess?.Id;
+
+        foreach (var process in Process.GetProcesses())
+        {
+            using (process)
+            {
+                if (process.Id == Environment.ProcessId || process.Id == ownPid) continue;
+                var name = process.ProcessName;
+                if (!string.Equals(name, "python", StringComparison.OrdinalIgnoreCase) &&
+                    !string.Equals(name, "pythonw", StringComparison.OrdinalIgnoreCase) &&
+                    !string.Equals(name, "libretranslate", StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                var belongsToApp = false;
+                try
+                {
+                    var file = process.MainModule?.FileName;
+                    belongsToApp = file is not null &&
+                        (file.StartsWith(localRuntime, StringComparison.OrdinalIgnoreCase) ||
+                         file.StartsWith(portableRuntime, StringComparison.OrdinalIgnoreCase));
+                }
+                catch (Exception)
+                {
+                    // Processo di sistema o già terminato: viene valutata solo la porta.
+                }
+
+                if (!belongsToApp && !listeningPids.Contains(process.Id)) continue;
+
+                try
+                {
+                    process.Kill(entireProcessTree: true);
+                    AppendLog($"Rimosso servizio di traduzione obsoleto (PID {process.Id}) sulla porta {port}.");
+                }
+                catch (Exception ex)
+                {
+                    AppendLog($"Impossibile rimuovere il servizio obsoleto (PID {process.Id}): {ex.Message}");
+                }
+            }
+        }
+    }
+
+    private static HashSet<int> GetListeningPids(int port)
+    {
+        var pids = new HashSet<int>();
+        try
+        {
+            var start = new ProcessStartInfo("netstat.exe", "-ano -p tcp")
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true
+            };
+            using var process = Process.Start(start);
+            if (process is null) return pids;
+            var output = process.StandardOutput.ReadToEnd();
+            process.WaitForExit(5000);
+
+            var suffix = ":" + port.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            foreach (var line in output.Split('\n'))
+            {
+                var parts = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+                if (parts.Length < 5) continue;
+                if (!string.Equals(parts[3], "LISTENING", StringComparison.OrdinalIgnoreCase)) continue;
+                if (!parts[1].EndsWith(suffix, StringComparison.OrdinalIgnoreCase)) continue;
+                if (int.TryParse(parts[4], out var pid)) pids.Add(pid);
+            }
+        }
+        catch (Exception)
+        {
+            // netstat non disponibile: la pulizia si limita ai processi della cartella app.
+        }
+
+        return pids;
+    }
+
     private void StopTranslationProcess()
     {
         var process = _translationProcess;
@@ -1150,6 +1242,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         }
 
         var (host, port) = ParseLocalEndpoint(baseUrl);
+        CleanStaleTranslationProcesses(host, port);
         var probe = await LanguageCatalog.QueryAsync(baseUrl, 1500).ConfigureAwait(false);
         if (probe.TranslationServiceReachable)
         {
@@ -1212,21 +1305,16 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             }
             start.EnvironmentVariables["PYTHONIOENCODING"] = "utf-8";
 
-            // Nelle edizioni portable i modelli viaggiano insieme all'app:
-            // Argos Translate li legge da ARGOS_PACKAGES_DIR invece che dal profilo.
-            // Se la portable è stata scaricata senza archivi modello, lasciamo il
-            // comportamento storico (modelli installati nel profilo utente).
+            // Argos Translate legge i modelli da ARGOS_PACKAGES_DIR. La cartella
+            // predefinita del profilo può essere un junction rotto: usiamo sempre
+            // una cartella controllata dall'app, anche nell'edizione installata.
             var configuredModels = string.IsNullOrWhiteSpace(Settings.ArgosPackagesDirectory)
                 ? null
                 : Environment.ExpandEnvironmentVariables(Settings.ArgosPackagesDirectory.Trim());
-            var portableModels = Path.Combine(AppContext.BaseDirectory, "Models", "argos-translate", "packages");
-            var activeModels = configuredModels ?? (isPortable && Directory.Exists(portableModels) ? portableModels : null);
-            if (!string.IsNullOrWhiteSpace(activeModels) &&
-                (Directory.Exists(activeModels) || !string.IsNullOrWhiteSpace(configuredModels)))
-            {
-                start.EnvironmentVariables["ARGOS_PACKAGES_DIR"] = activeModels;
-                AppendLog($"Cartella modelli Argos attiva: {activeModels}");
-            }
+            var activeModels = LocalRuntimeLocator.ResolvePackagesDirectory(configuredModels, isPortable);
+            LocalRuntimeLocator.EnsurePackagesDirectory(activeModels);
+            start.EnvironmentVariables["ARGOS_PACKAGES_DIR"] = activeModels;
+            AppendLog($"Cartella modelli Argos attiva: {activeModels}");
 
             _translationProcess = Process.Start(start);
             var process = _translationProcess;
@@ -1611,7 +1699,13 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     public void SelectRegion(CaptureRegionConfig? region)
     {
-        if (region is null) return;
+        if (region is null)
+        {
+            // Nessuna selezione disponibile: il comando "Crea / modifica"
+            // comporta come "Aggiungi riquadro" invece di non fare nulla.
+            AddRegion();
+            return;
+        }
         var index = Settings.CaptureRegions.IndexOf(region);
         if (index < 0) return;
 
@@ -1742,13 +1836,6 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
         var index = Settings.CaptureRegions.IndexOf(region);
         if (index < 0) return;
-        if (Settings.CaptureRegions.Count <= 1)
-        {
-            MessageBox.Show(Application.Current.MainWindow,
-                "Non si può eliminare l'unica selezione rimasta.", "Elimina selezione",
-                MessageBoxButton.OK, MessageBoxImage.Information);
-            return;
-        }
 
         if (askConfirmation)
         {

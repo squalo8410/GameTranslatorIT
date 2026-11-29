@@ -224,7 +224,7 @@ public sealed class AppSettings
     /// </summary>
     public void EnsureCaptureRegions()
     {
-        RegionCount = Math.Clamp(RegionCount, 1, 12);
+        RegionCount = Math.Clamp(RegionCount, 0, 12);
         CaptureRegions ??= new ObservableCollection<CaptureRegionConfig>();
 
         // ID duplicati o vuoti farebbero collidere pipeline, overlay e hotkey:

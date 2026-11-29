@@ -157,6 +157,18 @@ public sealed partial class RegionSelectorWindow : Window
 
     private void CommitRegion(SubtitleRegion region)
     {
+        if (_regions.Count == 0)
+        {
+            var created = CaptureRegionConfig.CreateDefault(0);
+            created.Set(region);
+            created.Enabled = true;
+            _regions.Add(created);
+            _selectedIndex = 0;
+            RegionCombo.SelectedIndex = 0;
+            DrawOutlines();
+            return;
+        }
+
         if (_selectedIndex < 0 || _selectedIndex >= _regions.Count) return;
         var config = _regions[_selectedIndex];
         config.Set(region);
@@ -212,13 +224,6 @@ public sealed partial class RegionSelectorWindow : Window
         if (index < 0 || index >= _regions.Count) return;
         var region = _regions[index];
 
-        if (_regions.Count <= 1)
-        {
-            MessageBox.Show(this, "Non si può eliminare l'unica selezione rimasta.", "Elimina selezione",
-                MessageBoxButton.OK, MessageBoxImage.Information);
-            return;
-        }
-
         var confirm = MessageBox.Show(this,
             $"Eliminare la selezione '{region.Name}' ({region.Coordinates})?\n\n" +
             "Le altre selezioni restano invariate. Questa operazione non è annullabile.",
@@ -232,6 +237,8 @@ public sealed partial class RegionSelectorWindow : Window
         RegionCombo.SelectedIndex = _selectedIndex;
         DrawOutlines();
     }
+
+    private void Delete_Click(object sender, RoutedEventArgs e) => DeleteRegionAt(_selectedIndex);
 
     private void Grip_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {

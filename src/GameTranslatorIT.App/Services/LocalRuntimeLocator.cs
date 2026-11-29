@@ -71,7 +71,7 @@ public static class LocalRuntimeLocator
         return null;
     }
 
-    private static string? ResolvePackagesDirectory(string? configured, bool portable)
+    public static string ResolvePackagesDirectory(string? configured, bool portable)
     {
         if (!string.IsNullOrWhiteSpace(configured))
         {
@@ -79,8 +79,74 @@ public static class LocalRuntimeLocator
             return expanded;
         }
 
-        return portable
-            ? Path.Combine(AppContext.BaseDirectory, "Models", "argos-translate", "packages")
-            : null; //null = cartella predefinita di Argos Translate nel profilo utente
+        var portableModels = Path.Combine(AppContext.BaseDirectory, "Models", "argos-translate", "packages");
+        if (portable && Directory.Exists(portableModels)) return portableModels;
+
+        // Nelle portable senza archivi modello manteniamo i modelli già presenti
+        // nel profilo, ma solo se la cartella è reale: un junction rotto impedisce
+        // a Python di importare argostranslate.
+        if (portable)
+        {
+            var legacy = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+                ".local", "share", "argos-translate", "packages");
+            if (Directory.Exists(legacy) &&
+                (new DirectoryInfo(legacy).Attributes & FileAttributes.ReparsePoint) == 0)
+                return legacy;
+        }
+
+        // La cartella predefinita di Argos Translate nel profilo utente può essere
+        // un junction rotto (per esempio verso un disco non più collegato): in quel
+        // caso Python non riesce nemmeno a importare argostranslate. Usiamo sempre
+        // una cartella scrivibile controllata dall'app.
+        return Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "GameTranslatorIT", "Models", "argos-translate", "packages");
+    }
+
+    /// <summary>
+    /// Crea la cartella modelli, rimuovendo solo un collegamento simbolico rotto.
+    /// Non tocca mai una cartella o un file esistente con dati dell'utente.
+    /// </summary>
+    public static void EnsurePackagesDirectory(string? directory)
+    {
+        if (string.IsNullOrWhiteSpace(directory)) return;
+
+        var info = new DirectoryInfo(directory);
+        if (info.Exists)
+        {
+            if ((info.Attributes & FileAttributes.ReparsePoint) == 0) return;
+            try
+            {
+                if (Directory.EnumerateFileSystemEntries(directory).Any()) return;
+            }
+            catch (IOException)
+            {
+                // Junction verso una destinazione non raggiungibile: viene sostituita.
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return;
+            }
+
+            try
+            {
+                info.Delete();
+            }
+            catch (IOException)
+            {
+                return;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return;
+            }
+        }
+        else if (File.Exists(directory))
+        {
+            return;
+        }
+
+        Directory.CreateDirectory(directory);
     }
 }

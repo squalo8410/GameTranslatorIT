@@ -2,7 +2,7 @@
 
 Software desktop Windows che rileva i sottotitoli dei videogiochi in 58 lingue, li traduce in qualsiasi altra lingua supportata in tempo reale e mostra il risultato in un overlay trasparente sopra il gioco.
 
-**Stato:** FASE 1–10 completate. EXE classico, MSIX firmato, copia portable (anche con tutti i 100 modelli inclusi), aggiornamenti automatici e differenziali via GitHub Releases, installazione bulk delle lingue, eliminazione delle selezioni e supporto completo alle lingue richieste (versione 1.1.0).
+**Stato:** FASE 1–10 completate. EXE classico, MSIX firmato, copia portable (anche con tutti i 100 modelli inclusi), aggiornamenti automatici e differenziali via GitHub Releases, installazione bulk delle lingue, eliminazione delle selezioni e supporto completo alle lingue richieste. Codice sorgente alla versione **1.1.1** (fix locali non ancora pubblicati); ultima release pubblica: **v1.1.0**.
 
 ---
 
@@ -232,7 +232,7 @@ Sono selezionabili **58 lingue**: le 55 richieste più azero, esperanto e kirghi
 
 `albanese, arabo, azero, basco, bengalese, bulgaro, catalano, cinese semplificato, cinese tradizionale, ceco, danese, olandese, esperanto, estone, finlandese, francese, galiziano, tedesco, greco, ebraico, hindi, ungherese, indonesiano, irlandese, inglese, italiano, giapponese, coreano, kirghiso, lettone, lituano, malese, norvegese, persiano, polacco, portoghese, portoghese brasiliano, rumeno, russo, slovacco, sloveno, spagnolo, swahili, svedese, filippino, thai, turco, ucraino, urdu, vietnamita`.
 
-I 100 modelli Argos vengono scaricati automaticamente da `SetupLibreTranslate.ps1` al primo avvio dell'EXE classico e salvati in `%LOCALAPPDATA%\GameTranslatorIT\LibreTranslate` (tramite `%USERPROFILE%\.local\share\argos-translate\packages`): l'EXE resta leggero. Nelle portable i modelli sono invece inclusi (Completo/Essenziali) oppure ricomposti dagli archivi della release; l'app avvia LibreTranslate con `ARGOS_PACKAGES_DIR` puntato alla cartella `Models` della portable. I 100 modelli occupano circa 9,8 GB, per questo su GitHub vengono pubblicati come più archivi separati.
+I modelli Argos vengono scaricati dall'app o da `SetupLibreTranslate.ps1` al primo avvio dell'EXE classico. Dalla versione 1.1.1 la cartella attiva è `%LOCALAPPDATA%\GameTranslatorIT\Models\argos-translate\packages`, oppure il percorso impostato in **Impostazioni → LINGUE E TRADUZIONE → Cartella modelli Argos**: in questo modo un junction rotto nel profilo non blocca più l'installazione delle lingue. Le portable includono i modelli (Completo/Essenziali) oppure li ricompono dagli archivi della release; in assenza di archivi l'app usa comunque la cartella configurata. I 100 modelli occupano circa 9,8 GB, per questo su GitHub vengono pubblicati come più archivi separati.
 
 ### Fallback online esplicito (8 lingue)
 
