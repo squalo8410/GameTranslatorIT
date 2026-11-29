@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using System.Text.Json;
+using GameTranslatorIT.Translation;
 
 namespace GameTranslatorIT.App.Services;
 
@@ -62,14 +63,18 @@ public sealed class LanguageInstallService
         var inputPath = Path.Combine(workDirectory, "language-pairs.json");
         await File.WriteAllTextAsync(scriptPath, PythonScript, cancellationToken).ConfigureAwait(false);
 
-        var pairs = languages.Select(language => new
+        var pairs = languages.Select(language =>
         {
-            name = language.DisplayName,
-            pairs = new[]
+            var modelCode = LanguageSupport.ToModelCode(language.Code);
+            return new
             {
-                new { fromCode = "en", toCode = language.Code },
-                new { fromCode = language.Code, toCode = "en" }
-            }
+                name = language.DisplayName,
+                pairs = new[]
+                {
+                    new { fromCode = "en", toCode = modelCode },
+                    new { fromCode = modelCode, toCode = "en" }
+                }
+            };
         }).ToList();
         await File.WriteAllTextAsync(inputPath,
             JsonSerializer.Serialize(pairs), cancellationToken).ConfigureAwait(false);

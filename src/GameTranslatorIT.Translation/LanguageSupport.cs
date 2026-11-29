@@ -57,6 +57,62 @@ public static class LanguageSupport
         return code;
     }
 
+    /// <summary>
+    /// Codice atteso da Argos/LibreTranslate. I tag del catalogo più specifici del
+    /// modello disponibile vengono ricondotti al pacchetto reale: zh-Hans/zh-Hant → zh,
+    /// pt-BR → pt. Senza questa conversione i tre modelli non si installano mai.
+    /// </summary>
+    public static string ToModelCode(string? tag)
+    {
+        var code = ToEngineCode(tag);
+        return code switch
+        {
+            "zh-Hans" or "zh-Hant" => "zh",
+            "pt-BR" => "pt",
+            _ => code
+        };
+    }
+
+    /// <summary>Converte una lista di codici nei codici modello, senza duplicati.</summary>
+    public static IReadOnlySet<string> ToModelCodes(IEnumerable<string?> codes)
+    {
+        var result = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var code in codes)
+        {
+            var model = ToModelCode(code);
+            if (!string.IsNullOrWhiteSpace(model)) result.Add(model);
+        }
+        return result;
+    }
+
+    /// <summary>
+    /// Espande i codici reali di /languages alle voci del catalogo che li condividono:
+    /// zh copre zh-Hans e zh-Hant, pt copre pt-BR.
+    /// </summary>
+    public static IReadOnlySet<string> ExpandCatalogCodes(IEnumerable<string?> modelCodes)
+    {
+        var result = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var code in modelCodes)
+        {
+            var value = ToEngineCode(code);
+            if (string.IsNullOrWhiteSpace(value)) continue;
+            result.Add(value);
+
+            if (value is "zh" or "zh-Hans" or "zh-Hant")
+            {
+                // LibreTranslate espone il cinese come zh-Hans: una sola coppia di
+                // pacchetti Argos copre entrambe le voci del catalogo.
+                result.Add("zh-Hans");
+                result.Add("zh-Hant");
+            }
+            else if (value.Equals("pt", StringComparison.OrdinalIgnoreCase))
+            {
+                result.Add("pt-BR");
+            }
+        }
+        return result;
+    }
+
     /// <summary>True per le lingue che usano alfabeti da destra a sinistra.</summary>
     public static bool IsRightToLeft(string? codeOrTag)
     {

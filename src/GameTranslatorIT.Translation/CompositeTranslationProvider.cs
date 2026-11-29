@@ -30,13 +30,13 @@ public sealed class CompositeTranslationProvider : ITranslationProvider
     /// <summary>Aggiorna sorgenti e destinazioni reali restituite da /languages.</summary>
     public void UpdateLanguages(IEnumerable<string> sources, IEnumerable<string> targets)
     {
-        _localSources = new HashSet<string>(sources, StringComparer.OrdinalIgnoreCase);
-        _localTargets = new HashSet<string>(targets, StringComparer.OrdinalIgnoreCase);
+        _localSources = LanguageSupport.ToModelCodes(sources);
+        _localTargets = LanguageSupport.ToModelCodes(targets);
     }
 
     /// <summary>Compatibilità con i chiamanti che aggiornano solo le destinazioni.</summary>
     public void UpdateLocalTargets(IEnumerable<string> targets)
-        => _localTargets = new HashSet<string>(targets, StringComparer.OrdinalIgnoreCase);
+        => _localTargets = LanguageSupport.ToModelCodes(targets);
 
     public async Task<TranslationResult> TranslateAsync(
         string text,
@@ -45,11 +45,14 @@ public sealed class CompositeTranslationProvider : ITranslationProvider
     {
         var source = LanguageSupport.ToEngineCode(context.SourceLanguage);
         var target = LanguageSupport.ToEngineCode(context.TargetLanguage);
+        var modelSource = LanguageSupport.ToModelCode(source);
+        var modelTarget = LanguageSupport.ToModelCode(target);
 
-        var knownSources = _localSources.Count > 0 ? _localSources : LanguageSupport.LocalCodes;
-        var knownTargets = _localTargets.Count > 0 ? _localTargets : LanguageSupport.LocalCodes;
-        var localSourceOk = source == LanguageSupport.AutoCode || knownSources.Contains(source);
-        var localTargetOk = knownTargets.Contains(target);
+        var fallbackCodes = LanguageSupport.ToModelCodes(LanguageSupport.LocalCodes);
+        var knownSources = _localSources.Count > 0 ? _localSources : fallbackCodes;
+        var knownTargets = _localTargets.Count > 0 ? _localTargets : fallbackCodes;
+        var localSourceOk = modelSource == LanguageSupport.AutoCode || knownSources.Contains(modelSource);
+        var localTargetOk = knownTargets.Contains(modelTarget);
 
         if (localSourceOk && localTargetOk)
             return await _local.TranslateAsync(text, context, cancellationToken).ConfigureAwait(false);

@@ -100,11 +100,17 @@ public static class LanguageCatalog
     public static IReadOnlyList<(string Code, string Name)> OnlineOnlyDefinitions =>
         Languages.Where(l => !l.Local).Select(l => (l.Code, l.ItalianName)).ToList();
 
-    public static IReadOnlyList<(string Code, string Name)> MissingLocalDefinitions(AvailableLanguages available) =>
-        LocalLanguageDefinitions.Where(l => !available.TargetCodes.Contains(l.Code)).ToList();
+    public static IReadOnlyList<(string Code, string Name)> MissingLocalDefinitions(AvailableLanguages available)
+    {
+        var installed = LanguageSupport.ExpandCatalogCodes(available.TargetCodes);
+        return LocalLanguageDefinitions.Where(l => !installed.Contains(l.Code)).ToList();
+    }
 
-    public static IReadOnlyList<(string Code, string Name)> InstalledLocalDefinitions(AvailableLanguages available) =>
-        LocalLanguageDefinitions.Where(l => available.TargetCodes.Contains(l.Code)).ToList();
+    public static IReadOnlyList<(string Code, string Name)> InstalledLocalDefinitions(AvailableLanguages available)
+    {
+        var installed = LanguageSupport.ExpandCatalogCodes(available.TargetCodes);
+        return LocalLanguageDefinitions.Where(l => installed.Contains(l.Code)).ToList();
+    }
 
     public static string NameForCode(string code) =>
         Languages.FirstOrDefault(l => string.Equals(l.Code, code, StringComparison.OrdinalIgnoreCase))?.ItalianName ?? code;
@@ -222,11 +228,12 @@ public static class LanguageCatalog
         bool allowOnline = false)
     {
         var currentCode = LanguageSupport.ToEngineCode(currentTag);
+        var installedTargets = LanguageSupport.ExpandCatalogCodes(available.TargetCodes);
         var options = new List<LanguageOption>();
 
         foreach (var definition in Languages)
         {
-            var localReady = available.TargetCodes.Contains(definition.Code);
+            var localReady = installedTargets.Contains(definition.Code);
             var onlineReady = definition.Online && allowOnline && !definition.Local;
             var installed = localReady || onlineReady;
             var code = definition.OcrTag;

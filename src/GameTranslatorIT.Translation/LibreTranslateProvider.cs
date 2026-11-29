@@ -37,8 +37,8 @@ public sealed class LibreTranslateProvider : ITranslationProvider, IDisposable
         using var form = new FormUrlEncodedContent(new Dictionary<string, string>
         {
             ["q"] = text,
-            ["source"] = LanguageSupport.ToEngineCode(context.SourceLanguage),
-            ["target"] = LanguageSupport.ToEngineCode(context.TargetLanguage)
+            ["source"] = LanguageSupport.ToModelCode(context.SourceLanguage),
+            ["target"] = LanguageSupport.ToModelCode(context.TargetLanguage)
         });
 
         using var response = await _http.PostAsync($"{_baseUrl}/translate", form, cancellationToken);
