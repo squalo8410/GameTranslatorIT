@@ -70,7 +70,7 @@ public static class Win32DisplayEnumerator
             {
                 Index = index,
                 Handle = monitor.Handle,
-                Name = monitor.Name,
+                Name = $"Monitor {index + 1} di {ordered.Count} — {monitor.Name}",
                 IsPrimary = monitor.IsPrimary,
                 Bounds = monitor.Bounds,
                 WorkArea = monitor.WorkArea

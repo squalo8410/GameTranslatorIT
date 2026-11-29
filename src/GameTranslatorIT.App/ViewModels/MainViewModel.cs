@@ -79,6 +79,15 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public AppSettings Settings { get; }
 
     public ObservableCollection<MonitorInfo> Monitors { get; } = new();
+    private string _monitorSummary = "Nessun monitor rilevato";
+
+    /// <summary>Conteggio reale dei monitor mostrato accanto al selettore.</summary>
+    public string MonitorSummary
+    {
+        get => _monitorSummary;
+        private set => SetField(ref _monitorSummary, value);
+    }
+
     public ObservableCollection<WindowInfo> Windows { get; } = new();
     private ObservableCollection<LanguageOption> _sourceLanguageOptions = new();
     private ObservableCollection<LanguageOption> _targetLanguageOptions = new();
@@ -854,6 +863,9 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         {
             Monitors.Clear();
             foreach (var monitor in Win32DisplayEnumerator.GetMonitors()) Monitors.Add(monitor);
+            MonitorSummary = Monitors.Count == 1
+                ? "1 monitor rilevato"
+                : $"{Monitors.Count} monitor rilevati";
             Windows.Clear();
             foreach (var window in Win32DisplayEnumerator.GetWindows(Environment.ProcessId)) Windows.Add(window);
 

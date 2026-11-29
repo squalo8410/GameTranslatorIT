@@ -204,6 +204,7 @@
                                           SelectionChanged="CaptureSetting_Changed" Width="220" HorizontalAlignment="Left" />
                             </DockPanel>
                             <TextBlock Text="Monitor" Style="{StaticResource Muted}" />
+                            <TextBlock Text="{Binding MonitorSummary}" Style="{StaticResource Muted}" Margin="0,0,0,6" />
                             <ListBox ItemsSource="{Binding Monitors}" DisplayMemberPath="Name"
                                      SelectedIndex="{Binding Settings.SelectedMonitorIndex}"
                                      SelectionChanged="CaptureSetting_Changed" Height="86" Margin="0,0,0,8" />

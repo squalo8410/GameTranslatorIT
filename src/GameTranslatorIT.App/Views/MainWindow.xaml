@@ -123,6 +123,7 @@
                             <RadioButton GroupName="CaptureMode" Content="Schermo intero / monitor selezionato"
                                          IsChecked="{Binding Settings.CaptureMode, Converter={StaticResource EnumEqual}, ConverterParameter={x:Static models:CaptureMode.FullScreen}}" />
                             <TextBlock Text="Monitor" Style="{StaticResource Muted}" Margin="0,12,0,4" />
+                            <TextBlock Text="{Binding MonitorSummary}" Style="{StaticResource Muted}" Margin="0,0,0,6" />
                             <ComboBox ItemsSource="{Binding Monitors}" DisplayMemberPath="Name"
                                       SelectedIndex="{Binding Settings.SelectedMonitorIndex}"
                                       SelectionChanged="MonitorSetting_Changed"
