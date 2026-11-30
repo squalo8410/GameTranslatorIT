@@ -2,7 +2,7 @@
 
 Software desktop Windows che rileva i sottotitoli dei videogiochi in 58 lingue, li traduce in qualsiasi altra lingua supportata in tempo reale e mostra il risultato in un overlay trasparente sopra il gioco.
 
-**Stato:** FASE 1–10 completate. EXE classico, MSIX firmato, copia portable (anche con tutti i 100 modelli inclusi), aggiornamenti automatici e differenziali via GitHub Releases, installazione bulk delle lingue, eliminazione delle selezioni e supporto completo alle lingue richieste. Versione sorgente e ultima release pubblica: **1.1.1** (`v1.1.1`).
+**Stato:** FASE 1–10 completate. EXE classico, MSIX firmato, copia portable (anche con tutti i 100 modelli inclusi), aggiornamenti automatici e differenziali via GitHub Releases, installazione bulk delle lingue, eliminazione delle selezioni e supporto completo alle lingue richieste. Versione sorgente e ultima release pubblica: **1.1.1** (`v1.1.1`); il fix "riascolta voce" successivo non è ancora pubblicato.
 
 ---
 
@@ -56,7 +56,7 @@ Dalla finestra principale, nel pannello **DISPOSITIVI IN USCITA**, si può scegl
 | Deduplica | Cache degli ultimi 200 testi normalizzati; nessuna ritraduzione di frasi già viste; coda "latest-wins" che scarta traduzioni obsolete. |
 | Traduzione | `CompositeTranslationProvider`: usa sempre `LibreTranslateProvider` locale (`POST /translate`, `q`/`source`/`target`) quando il modello esiste; solo per le 8 lingue senza modello e solo con consenso esplicito usa `OnlineTranslationProvider`. Glossario `chiave=valore` e contesto delle ultime 3 frasi. |
 | Overlay | Finestra layered WPF (`WS_EX_LAYERED`, `WS_EX_NOACTIVATE`, `WS_EX_TRANSPARENT`, `WM_NCHITTEST → HTTRANSPARENT`), sempre in primo piano, spostabile/ridimensionabile in modalità modifica, testo IT o EN+IT. |
-| Voce e dispositivi | `SpeechSynthesizer` con qualunque voce Windows installata selezionabile (predefinita: prima italiana); volume/velocità; uscita instradata tramite `AudioGraph` su un dispositivo scelto o, in parallelo, su tutte le uscite attive. Microfoni/ingressi audio enumerati da Core Audio e WinRT. La lettura non blocca la visualizzazione testuale. |
+| Voce e dispositivi | `SpeechSynthesizer` con qualunque voce Windows installata selezionabile (predefinita: prima italiana); volume/velocità; uscita instradata tramite `AudioGraph` su un dispositivo scelto o, in parallelo, su tutte le uscite attive. Microfoni/ingressi audio enumerati da Core Audio e WinRT. La lettura non blocca la visualizzazione testuale. Ogni frase viene pronunciata una sola volta: il pulsante **Riascolta ultima frase** riproduce manualmente l'ultima frase letta. |
 | Fallback schermo intero | Monitor secondario e/o lettura vocale forzata configurabili; avviso esplicito nell'UI. |
 | Impostazioni | Salvataggio atomico in `%APPDATA%\GameTranslatorIT\settings.json` (o in `settings.json` accanto all'exe portable quando presente); file in sola lettura e permessi gestiti con errore esplicito, mai sovrascritti in caso di lettura fallita. |
 | Selezioni | `ELIMINA SELEZIONE` rimuove davvero il riquadro scelto, aggiorna `RegionCount` prima del salvataggio, azzera voce/overlay/coda e riavvia la pipeline. `Disattiva` mantiene la selezione salvata. Le due operazioni sono distinte. |

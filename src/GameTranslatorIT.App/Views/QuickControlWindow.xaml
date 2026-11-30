@@ -46,6 +46,9 @@
             <ToggleButton Content="{Binding VoiceToggleLabel}"
                           IsChecked="{Binding VoiceEnabled, Mode=TwoWay}"
                           HorizontalAlignment="Stretch" Margin="0,0,0,8" Padding="8,6" />
+            <Button Content="RIASCOLTA" Command="{Binding ReplayVoiceCommand}"
+                    IsEnabled="{Binding CanReplayVoice}" ToolTip="{Binding ReplayVoiceTooltip}"
+                    HorizontalAlignment="Stretch" Margin="0,0,0,8" Padding="8,6" />
 
             <TextBlock Text="Volume voce" Style="{StaticResource Muted}" />
             <DockPanel Margin="0,0,0,8">

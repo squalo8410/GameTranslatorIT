@@ -50,7 +50,11 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private bool _suppressAudioDeviceApply;
     private bool _suppressChosenApply;
     private readonly Dictionary<string, Queue<string>> _pendingSpeech = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string> _lastSpokenByRegion = new(StringComparer.OrdinalIgnoreCase);
+    private readonly object _speechHistoryGate = new();
     private string? _speakingRegionId;
+    private string? _lastSpokenRegionId;
+    private string? _lastSpokenText;
     private GlobalHotkeyService? _hotkeys;
     private IntPtr _hotkeyHwnd;
     private ControlPanelWindow? _controlPanel;
@@ -287,6 +291,25 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     public bool CanInstallLanguages => !_languageInstallRunning && !_updateApplyRunning;
 
+    /// <summary>Ultima frase letta a voce; alimenta il pulsante "Riascolta".</summary>
+    public string? LastSpokenText
+    {
+        get => _lastSpokenText;
+        private set
+        {
+            if (!SetField(ref _lastSpokenText, value)) return;
+            OnPropertyChanged(nameof(CanReplayVoice));
+            OnPropertyChanged(nameof(ReplayVoiceTooltip));
+            ReplayVoiceCommand.RaiseCanExecuteChanged();
+        }
+    }
+
+    public bool CanReplayVoice => !string.IsNullOrWhiteSpace(_lastSpokenText);
+
+    public string ReplayVoiceTooltip => CanReplayVoice
+        ? $"Riascolta: {_lastSpokenText}"
+        : "Nessuna frase letta di recente";
+
     public RelayCommand StartCommand { get; }
     public RelayCommand StopCommand { get; }
     public RelayCommand RefreshDevicesCommand { get; }
@@ -310,6 +333,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public RelayCommand ToggleQuickControlCommand { get; }
     public RelayCommand ToggleSystemMuteCommand { get; }
     public RelayCommand TestVoiceCommand { get; }
+    public RelayCommand ReplayVoiceCommand { get; }
     public RelayCommand CheckForUpdatesCommand { get; }
     public RelayCommand InstallAllLanguagesCommand { get; }
     public RelayCommand RetryFailedLanguagesCommand { get; }
@@ -349,6 +373,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         ToggleQuickControlCommand = new RelayCommand(_ => ToggleQuickControl());
         ToggleSystemMuteCommand = new RelayCommand(_ => ToggleSystemMute());
         TestVoiceCommand = new RelayCommand(async _ => await TestVoiceAsync());
+        ReplayVoiceCommand = new RelayCommand(async _ => await ReplayLastVoiceAsync(), _ => CanReplayVoice);
         CheckForUpdatesCommand = new RelayCommand(async _ => await CheckForUpdatesAsync(true, false));
         InstallAllLanguagesCommand = new RelayCommand(async _ => await InstallMissingLanguagesAsync(false), _ => CanInstallLanguages);
         RetryFailedLanguagesCommand = new RelayCommand(async _ => await InstallMissingLanguagesAsync(true), _ => CanInstallLanguages);
@@ -1679,6 +1704,33 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
+    /// <summary>Riascolta manualmente l'ultima frase, senza venire bloccato dall'anti-ripetizione.</summary>
+    private async Task ReplayLastVoiceAsync()
+    {
+        string? text;
+        string? regionId;
+        lock (_speechHistoryGate)
+        {
+            text = _lastSpokenText;
+            regionId = _lastSpokenRegionId;
+        }
+
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            AppendLog("Riascolto non disponibile: nessuna frase è stata ancora letta.");
+            return;
+        }
+
+        if (!Settings.VoiceEnabled && !_forceVoice)
+        {
+            AppendLog("Riascolto non eseguito: attiva prima 'Leggi i sottotitoli a voce'.");
+            return;
+        }
+
+        await SpeakSafeAsync(text, regionId, allowRepeat: true);
+        AppendLog("Ultima frase riascoltata.");
+    }
+
     private void ToggleSystemMute()
     {
         try
@@ -1808,6 +1860,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         region.Enabled = false;
         region.Muted = false;
         _pendingSpeech.Remove(region.Id);
+        ForgetSpeechHistory(region.Id);
         _overlay.RemoveRegionEntry(region.Id);
         _settingsService.Save(Settings);
         OnPropertyChanged(nameof(RegionsSummary));
@@ -1869,6 +1922,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         }
 
         _pendingSpeech.Remove(id);
+        ForgetSpeechHistory(id);
         if (string.Equals(_speakingRegionId, id, StringComparison.OrdinalIgnoreCase))
         {
             _speech.Stop();
@@ -1941,12 +1995,19 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             : new ComponentStatus(ComponentState.Avviso, "Nessuna voce italiana installata in Windows");
     }
 
-    private async Task SpeakSafeAsync(string text, string? regionId = null)
+    private async Task SpeakSafeAsync(string text, string? regionId = null, bool allowRepeat = false)
     {
+        if (string.IsNullOrWhiteSpace(text)) return;
+
+        // La stessa frase non viene letta due volte di fila: l'utente può
+        // riascoltarla esplicitamente con il pulsante "Riascolta".
+        if (!allowRepeat && IsRepeatSpeech(text, regionId)) return;
+
         _speakingRegionId = regionId;
         try
         {
             await _speech.SpeakAsync(text, Settings.VoiceVolume, Settings.VoiceRate);
+            if (!allowRepeat) RememberSpeech(text, regionId);
         }
         catch (OperationCanceledException)
         {
@@ -1965,6 +2026,52 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             if (string.Equals(_speakingRegionId, regionId, StringComparison.OrdinalIgnoreCase))
                 _speakingRegionId = null;
         }
+    }
+
+    private bool IsRepeatSpeech(string text, string? regionId)
+    {
+        lock (_speechHistoryGate)
+        {
+            var key = regionId ?? string.Empty;
+            if (_lastSpokenByRegion.TryGetValue(key, out var previous) &&
+                string.Equals(previous, text, StringComparison.Ordinal))
+                return true;
+
+            return string.Equals(text, _lastSpokenText, StringComparison.Ordinal) &&
+                   string.Equals(regionId, _lastSpokenRegionId, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    private void RememberSpeech(string text, string? regionId)
+    {
+        lock (_speechHistoryGate)
+        {
+            _lastSpokenByRegion[regionId ?? string.Empty] = text;
+            _lastSpokenRegionId = regionId;
+        }
+        LastSpokenText = text;
+    }
+
+    private void ForgetSpeechHistory(string regionId)
+    {
+        bool clearLast;
+        lock (_speechHistoryGate)
+        {
+            _lastSpokenByRegion.Remove(regionId);
+            clearLast = string.Equals(_lastSpokenRegionId, regionId, StringComparison.OrdinalIgnoreCase);
+            if (clearLast) _lastSpokenRegionId = null;
+        }
+        if (clearLast) LastSpokenText = null;
+    }
+
+    private void ClearSpeechHistory()
+    {
+        lock (_speechHistoryGate)
+        {
+            _lastSpokenByRegion.Clear();
+            _lastSpokenRegionId = null;
+        }
+        LastSpokenText = null;
     }
 
     private void Start()
@@ -2002,6 +2109,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _overlay.ClearTranslations();
         _pendingSpeech.Clear();
         _speakingRegionId = null;
+        ClearSpeechHistory();
 
         _pipeline.Start(Monitors.ToList(), Windows.ToList());
         IsRunning = true;
@@ -2025,6 +2133,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _overlay.ClearTranslations();
         _overlay.Hide();
         _pendingSpeech.Clear();
+        ClearSpeechHistory();
 
         IsRunning = false;
         StatusText = "Interrotto";

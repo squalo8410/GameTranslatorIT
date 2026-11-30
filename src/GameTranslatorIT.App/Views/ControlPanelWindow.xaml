@@ -184,7 +184,10 @@
                             <Button Content="Aggiorna dispositivi audio" Command="{Binding RefreshAudioDevicesCommand}"
                                     HorizontalAlignment="Left" Margin="0,8,0,4" />
                             <Button Content="Prova voce" Command="{Binding TestVoiceCommand}"
-                                    HorizontalAlignment="Left" Margin="0,0,0,10" />
+                                    HorizontalAlignment="Left" Margin="0,0,0,0" />
+                            <Button Content="Riascolta ultima frase" Command="{Binding ReplayVoiceCommand}"
+                                    IsEnabled="{Binding CanReplayVoice}" ToolTip="{Binding ReplayVoiceTooltip}"
+                                    HorizontalAlignment="Left" Margin="0,8,0,10" />
 
                             <TextBlock Text="{Binding VolumeLabel}" Style="{StaticResource Muted}" />
                             <DockPanel Margin="0,0,0,8">
