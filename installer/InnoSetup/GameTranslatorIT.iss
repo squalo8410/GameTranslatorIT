@@ -3,7 +3,7 @@
 
 #define MyAppName "GameTranslator IT"
 #ifndef MyAppVersion
-  #define MyAppVersion "1.1.1"
+  #define MyAppVersion "1.1.2"
 #endif
 #define MyAppPublisher "GameTranslator IT"
 #define MyAppExeName "GameTranslatorIT.App.exe"
