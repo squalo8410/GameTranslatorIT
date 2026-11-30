@@ -84,13 +84,26 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public AppSettings Settings { get; }
 
     public ObservableCollection<MonitorInfo> Monitors { get; } = new();
-    private string _monitorSummary = "Nessun monitor rilevato";
 
-    /// <summary>Conteggio reale dei monitor mostrato accanto al selettore.</summary>
+    /// <summary>
+    /// Riepilogo mostrato accanto al selettore: numero di monitor rilevati e
+    /// quale monitor è selezionato (nome, ruolo e risoluzione).
+    /// </summary>
     public string MonitorSummary
     {
-        get => _monitorSummary;
-        private set => SetField(ref _monitorSummary, value);
+        get
+        {
+            var count = Monitors.Count;
+            if (count == 0) return "Nessun monitor rilevato";
+
+            var index = Settings.SelectedMonitorIndex;
+            var label = count == 1 ? "monitor rilevato" : "monitor rilevati";
+            if (index < 0 || index >= count) return $"{count} {label} · selezione non valida";
+
+            var selected = Monitors[index];
+            var role = selected.IsPrimary ? "principale" : "secondario";
+            return $"{count} {label} · selezionato: {selected.Name} ({role}, {selected.Bounds.Width}x{selected.Bounds.Height})";
+        }
     }
 
     public ObservableCollection<WindowInfo> Windows { get; } = new();
@@ -889,14 +902,12 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         {
             Monitors.Clear();
             foreach (var monitor in Win32DisplayEnumerator.GetMonitors()) Monitors.Add(monitor);
-            MonitorSummary = Monitors.Count == 1
-                ? "1 monitor rilevato"
-                : $"{Monitors.Count} monitor rilevati";
             Windows.Clear();
             foreach (var window in Win32DisplayEnumerator.GetWindows(Environment.ProcessId)) Windows.Add(window);
 
-            if (Settings.SelectedMonitorIndex >= Monitors.Count)
+            if (Settings.SelectedMonitorIndex < 0 || Settings.SelectedMonitorIndex >= Monitors.Count)
                 Settings.SelectedMonitorIndex = 0;
+            OnPropertyChanged(nameof(MonitorSummary));
 
             var stillThere = Windows.FirstOrDefault(w =>
                 (handle != 0 && w.Handle.ToInt64() == handle) ||
@@ -1474,6 +1485,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     /// <summary>Scegliere un monitor attiva subito la cattura a schermo intero.</summary>
     public void SelectMonitor()
     {
+        OnPropertyChanged(nameof(MonitorSummary));
         if (_suppressCaptureModeAutoSwitch || Settings.CaptureMode == CaptureMode.FullScreen) return;
         Settings.CaptureMode = CaptureMode.FullScreen;
         SaveAndRestartIfRunning("Cattura su schermo intero attivata dalla scelta del monitor.");
