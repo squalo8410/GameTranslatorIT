@@ -236,10 +236,6 @@
                             <ComboBox ItemsSource="{Binding SpeechVoices}" DisplayMemberPath="DisplayName"
                                       SelectedItem="{Binding SelectedTtsVoice}"
                                       ToolTip="Tutte le voci installate in Windows" />
-                            <TextBlock Text="Microfono / ingresso audio" Style="{StaticResource Muted}" Margin="0,8,0,4" />
-                            <ComboBox ItemsSource="{Binding AudioInputDevices}" DisplayMemberPath="DisplayName"
-                                      SelectedItem="{Binding SelectedAudioInputDevice}"
-                                      ToolTip="Dispositivi di ingresso rilevati da Windows" />
                             <CheckBox Content="Mostra solo dispositivi attivi"
                                       IsChecked="{Binding Settings.ShowOnlyActiveAudioDevices}"
                                       Checked="ActiveAudioFilter_Changed" Unchecked="ActiveAudioFilter_Changed"
@@ -258,22 +254,6 @@
                                 <Slider x:Name="VoiceVolumeSlider" Minimum="0" Maximum="100" SmallChange="1" LargeChange="10"
                                         Value="{Binding Settings.VoiceVolume}" ValueChanged="VoiceSetting_Changed" />
                                 <TextBlock Text="{Binding Value, ElementName=VoiceVolumeSlider, StringFormat={}{0}%}"
-                                           Margin="12,0,0,0" VerticalAlignment="Center" MinWidth="42" />
-                            </DockPanel>
-                            <TextBlock Text="Volume casse / uscita audio" Style="{StaticResource Muted}" Margin="0,4,0,2"
-                                       ToolTip="{Binding VolumeLabel}" />
-                            <DockPanel>
-                                <Slider Minimum="0" Maximum="100" SmallChange="1" LargeChange="10"
-                                        Value="{Binding SystemVolume, Mode=TwoWay}" />
-                                <TextBlock Text="{Binding SystemVolume, StringFormat={}{0}%}"
-                                           Margin="12,0,0,0" VerticalAlignment="Center" MinWidth="42" />
-                            </DockPanel>
-                            <TextBlock Text="Volume microfono" Style="{StaticResource Muted}" Margin="0,8,0,2" />
-                            <DockPanel IsEnabled="{Binding HasAudioInputDevice}"
-                                       ToolTip="{Binding MicrophoneVolumeTooltip}">
-                                <Slider Minimum="0" Maximum="100" SmallChange="1" LargeChange="10"
-                                        Value="{Binding MicrophoneVolume, Mode=TwoWay}" />
-                                <TextBlock Text="{Binding MicrophoneVolume, StringFormat={}{0}%}"
                                            Margin="12,0,0,0" VerticalAlignment="Center" MinWidth="42" />
                             </DockPanel>
                         </StackPanel>
