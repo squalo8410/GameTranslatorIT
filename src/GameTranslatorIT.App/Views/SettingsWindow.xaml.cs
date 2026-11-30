@@ -285,6 +285,7 @@ public partial class SettingsWindow : Window
         _settings.VoiceVolume = Math.Clamp(_settings.VoiceVolume, 0, 100);
         _settings.VoiceRate = Math.Clamp(_settings.VoiceRate, 50, 200);
         _settings.SystemVolume = Math.Clamp(_settings.SystemVolume, 0, 100);
+        _settings.MicrophoneVolume = Math.Clamp(_settings.MicrophoneVolume, 0, 100);
         _settings.TranslationTimeoutMs = Math.Clamp(_settings.TranslationTimeoutMs, 500, 30000);
         _settings.UpdateCheckIntervalHours = Math.Clamp(_settings.UpdateCheckIntervalHours, 1, 168);
         _settings.UpdateManifestUrl = _settings.UpdateManifestUrl?.Trim() ?? string.Empty;
@@ -310,9 +311,12 @@ public partial class SettingsWindow : Window
         if (audioDevice is not null) _onDeviceChosen?.Invoke(audioDevice);
         var usableDeviceId = audioDevice is { VolumeAvailable: true } ? audioDevice.Id : null;
 
+        var microphone = AudioInputCombo.SelectedItem as AudioInputDevice;
         try
         {
-            new SystemVolumeController().SetVolume(_settings.SystemVolume, usableDeviceId);
+            var controller = new SystemVolumeController();
+            controller.SetVolume(_settings.SystemVolume, usableDeviceId);
+            controller.SetCaptureVolume(_settings.MicrophoneVolume, microphone?.Id);
         }
         catch (Exception ex)
         {

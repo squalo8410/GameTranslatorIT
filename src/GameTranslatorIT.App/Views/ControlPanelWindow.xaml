@@ -189,10 +189,18 @@
                                     IsEnabled="{Binding CanReplayVoice}" ToolTip="{Binding ReplayVoiceTooltip}"
                                     HorizontalAlignment="Left" Margin="0,8,0,10" />
 
-                            <TextBlock Text="{Binding VolumeLabel}" Style="{StaticResource Muted}" />
+                            <TextBlock Text="Volume casse / uscita audio" Style="{StaticResource Muted}"
+                                       ToolTip="{Binding VolumeLabel}" />
                             <DockPanel Margin="0,0,0,8">
                                 <Slider Minimum="0" Maximum="100" Value="{Binding SystemVolume, Mode=TwoWay}" />
                                 <TextBlock Text="{Binding SystemVolume, StringFormat={}{0}%}"
+                                           Margin="12,0,0,0" VerticalAlignment="Center" MinWidth="44" />
+                            </DockPanel>
+                            <TextBlock Text="Volume microfono" Style="{StaticResource Muted}" />
+                            <DockPanel Margin="0,0,0,8" IsEnabled="{Binding HasAudioInputDevice}"
+                                       ToolTip="{Binding MicrophoneVolumeTooltip}">
+                                <Slider Minimum="0" Maximum="100" Value="{Binding MicrophoneVolume, Mode=TwoWay}" />
+                                <TextBlock Text="{Binding MicrophoneVolume, StringFormat={}{0}%}"
                                            Margin="12,0,0,0" VerticalAlignment="Center" MinWidth="44" />
                             </DockPanel>
                             <ToggleButton Content="Muto audio di sistema (Windows)"

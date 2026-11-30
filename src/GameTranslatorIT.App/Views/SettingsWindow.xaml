@@ -311,11 +311,18 @@
                         <TextBlock Text="Microfono / ingresso audio" Style="{StaticResource Muted}" Margin="0,10,0,4" />
                         <ComboBox x:Name="AudioInputCombo" DisplayMemberPath="DisplayName" Width="360"
                                   ToolTip="Tutti gli ingressi audio rilevati da Windows" />
-                        <TextBlock Text="Volume del dispositivo selezionato" Style="{StaticResource Muted}" Margin="0,10,0,4" />
+                        <TextBlock Text="Volume casse / uscita audio" Style="{StaticResource Muted}" Margin="0,10,0,4" />
                         <DockPanel>
                             <Slider Minimum="0" Maximum="100" SmallChange="1" LargeChange="10"
                                     Value="{Binding SystemVolume}" Width="360" VerticalAlignment="Center" />
                             <TextBlock Text="{Binding SystemVolume, StringFormat={}{0}%}" Margin="12,0,0,0" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <TextBlock Text="Volume microfono" Style="{StaticResource Muted}" Margin="0,10,0,4" />
+                        <DockPanel>
+                            <Slider Minimum="0" Maximum="100" SmallChange="1" LargeChange="10"
+                                    Value="{Binding MicrophoneVolume}" Width="360" VerticalAlignment="Center"
+                                    ToolTip="Volume reale del microfono selezionato" />
+                            <TextBlock Text="{Binding MicrophoneVolume, StringFormat={}{0}%}" Margin="12,0,0,0" VerticalAlignment="Center" />
                         </DockPanel>
                     </StackPanel>
                 </Border>

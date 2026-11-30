@@ -4,12 +4,13 @@ using System.Text.RegularExpressions;
 namespace GameTranslatorIT.Tts;
 
 /// <summary>
-/// Controllo reale del volume principale di Windows tramite l'endpoint audio di riproduzione predefinito.
-/// Legge e scrive IAudioEndpointVolume: nessun comando simulato.
+/// Controllo reale del volume di Windows tramite IAudioEndpointVolume: legge e
+/// scrive sia l'uscita audio (casse) sia l'ingresso (microfono), senza comandi simulati.
 /// </summary>
 public sealed class SystemVolumeController
 {
     private const int EDataFlowRender = 0;
+    private const int EDataFlowCapture = 1;
     private const int ERoleMultimedia = 0;
     private const int CLSCTX_ALL = 23;
 
@@ -82,7 +83,44 @@ public sealed class SystemVolumeController
         }
     }
 
-    private static IAudioEndpointVolume GetEndpoint(string? deviceId)
+    /// <summary>Legge il volume del microfono scelto, o di quello predefinito (0-100).</summary>
+    public int GetCaptureVolume(string? deviceId = null)
+    {
+        var endpoint = GetEndpoint(deviceId, EDataFlowCapture, "microfono");
+        try
+        {
+            Check(endpoint.GetMasterVolumeLevelScalar(out var level), "lettura volume microfono");
+            return (int)Math.Round(Math.Clamp(level, 0f, 1f) * 100);
+        }
+        finally
+        {
+            Marshal.ReleaseComObject(endpoint);
+        }
+    }
+
+    /// <summary>Imposta il volume del microfono scelto, o di quello predefinito (0-100).</summary>
+    public void SetCaptureVolume(int value, string? deviceId = null)
+    {
+        var level = Math.Clamp(value, 0, 100) / 100f;
+        var endpoint = GetEndpoint(deviceId, EDataFlowCapture, "microfono");
+        try
+        {
+            Check(endpoint.SetMasterVolumeLevelScalar(level, IntPtr.Zero), "impostazione volume microfono");
+
+            if (level > 0)
+            {
+                Check(endpoint.GetMute(out var muted), "lettura stato muto microfono");
+                if (muted)
+                    Check(endpoint.SetMute(false, IntPtr.Zero), "rimozione muto microfono");
+            }
+        }
+        finally
+        {
+            Marshal.ReleaseComObject(endpoint);
+        }
+    }
+
+    private static IAudioEndpointVolume GetEndpoint(string? deviceId, int dataFlow = EDataFlowRender, string flowName = "uscita")
     {
         var enumerator = (IMMDeviceEnumerator)Activator.CreateInstance(
             Type.GetTypeFromCLSID(ClsMmDeviceEnumerator, true)!)!;
@@ -91,14 +129,14 @@ public sealed class SystemVolumeController
         {
             if (string.IsNullOrWhiteSpace(deviceId))
             {
-                Check(enumerator.GetDefaultAudioEndpoint(EDataFlowRender, ERoleMultimedia, out device),
-                    "ricerca dispositivo di uscita predefinito");
+                Check(enumerator.GetDefaultAudioEndpoint(dataFlow, ERoleMultimedia, out device),
+                    $"ricerca dispositivo di {flowName} predefinito");
             }
             else
             {
                 var endpointId = ToEndpointId(deviceId);
                 Check(enumerator.GetDevice(endpointId, out device),
-                    $"ricerca dispositivo di uscita {endpointId}");
+                    $"ricerca dispositivo di {flowName} {endpointId}");
             }
 
             Check(device.Activate(IidAudioEndpointVolume, CLSCTX_ALL, IntPtr.Zero, out var comObject),

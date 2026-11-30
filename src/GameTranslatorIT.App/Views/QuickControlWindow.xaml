@@ -32,7 +32,7 @@
                         Command="{Binding StopCommand}" Margin="4,0,0,0" Padding="8,8" FontSize="12" />
             </Grid>
 
-            <TextBlock Text="Volume Windows" Style="{StaticResource Muted}" />
+            <TextBlock Text="Volume casse / uscita audio" Style="{StaticResource Muted}" />
             <DockPanel Margin="0,0,0,6">
                 <Slider Minimum="0" Maximum="100" Value="{Binding SystemVolume, Mode=TwoWay}" />
                 <TextBlock Text="{Binding SystemVolume, StringFormat={}{0}%}" Margin="8,0,0,0"
@@ -41,6 +41,13 @@
             <ToggleButton Content="Muto audio" IsChecked="{Binding SystemMuted, Mode=OneWay}"
                           Command="{Binding ToggleSystemMuteCommand}" HorizontalAlignment="Stretch"
                           Margin="0,0,0,8" Padding="8,6" />
+            <TextBlock Text="Volume microfono" Style="{StaticResource Muted}" />
+            <DockPanel Margin="0,0,0,8" IsEnabled="{Binding HasAudioInputDevice}"
+                       ToolTip="{Binding MicrophoneVolumeTooltip}">
+                <Slider Minimum="0" Maximum="100" Value="{Binding MicrophoneVolume, Mode=TwoWay}" />
+                <TextBlock Text="{Binding MicrophoneVolume, StringFormat={}{0}%}" Margin="8,0,0,0"
+                           VerticalAlignment="Center" MinWidth="38" />
+            </DockPanel>
 
             <TextBlock Text="Modalità lettura" Style="{StaticResource Muted}" />
             <ToggleButton Content="{Binding VoiceToggleLabel}"

@@ -40,6 +40,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private bool _forceVoice;
     private bool _disposed;
     private int _systemVolume;
+    private int _microphoneVolume;
     private AudioOutputDevice? _selectedAudioOutputDevice;
     private AudioOutputDevice? _chosenAudioOutputDevice;
     private WindowInfo? _selectedGameWindow;
@@ -176,6 +177,9 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             Settings.AudioInputDeviceId = value?.Id;
             _settingsService.Save(Settings);
             OnPropertyChanged();
+            OnPropertyChanged(nameof(HasAudioInputDevice));
+            OnPropertyChanged(nameof(MicrophoneVolumeTooltip));
+            ReadMicrophoneVolume();
             AppendLog($"Dispositivo di ingresso selezionato: {value?.DisplayName ?? "predefinito di Windows"}.");
         }
     }
@@ -419,6 +423,9 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         {
             AppendLog($"Stato muto Windows non disponibile: {ex.Message}");
         }
+
+        ReadMicrophoneVolume();
+        AppendLog($"Volume microfono rilevato: {_microphoneVolume}%.");
 
         _speech.Initialize();
         if (!string.IsNullOrWhiteSpace(Settings.TtsVoiceName) && !_speech.SetVoice(Settings.TtsVoiceName))
@@ -681,6 +688,53 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
+    /// <summary>Vero quando è presente almeno un microfono utilizzabile.</summary>
+    public bool HasAudioInputDevice => SelectedAudioInputDevice is not null;
+
+    /// <summary>Dettaglio del microfono a cui si applica il volume.</summary>
+    public string MicrophoneVolumeTooltip => SelectedAudioInputDevice is null
+        ? "Nessun microfono rilevato da Windows"
+        : $"Volume di: {SelectedAudioInputDevice.DisplayName}";
+
+    /// <summary>Volume del microfono selezionato (0-100).</summary>
+    public int MicrophoneVolume
+    {
+        get => _microphoneVolume;
+        set
+        {
+            var clamped = Math.Clamp(value, 0, 100);
+            if (!SetField(ref _microphoneVolume, clamped)) return;
+
+            try
+            {
+                _systemVolumeController.SetCaptureVolume(clamped, SelectedAudioInputDevice?.Id);
+                Settings.MicrophoneVolume = clamped;
+                _settingsService.Save(Settings);
+                AppendLog($"Volume microfono impostato: {clamped}%.");
+            }
+            catch (Exception ex)
+            {
+                AppendLog($"Impossibile impostare il volume del microfono: {ex.Message}");
+            }
+        }
+    }
+
+    /// <summary>Legge il volume reale del microfono selezionato o di quello predefinito.</summary>
+    private void ReadMicrophoneVolume()
+    {
+        try
+        {
+            _microphoneVolume = _systemVolumeController.GetCaptureVolume(SelectedAudioInputDevice?.Id);
+            Settings.MicrophoneVolume = _microphoneVolume;
+        }
+        catch (Exception ex)
+        {
+            _microphoneVolume = Math.Clamp(Settings.MicrophoneVolume, 0, 100);
+            AppendLog($"Volume microfono non disponibile: {ex.Message}");
+        }
+        OnPropertyChanged(nameof(MicrophoneVolume));
+    }
+
     private async Task RefreshAudioDevicesAsync()
     {
         IReadOnlyList<AudioOutputDevice> devices;
@@ -704,6 +758,9 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             AudioInputDevices.Clear();
             foreach (var device in _audioInputDevices) AudioInputDevices.Add(device);
             OnPropertyChanged(nameof(SelectedAudioInputDevice));
+            OnPropertyChanged(nameof(HasAudioInputDevice));
+            OnPropertyChanged(nameof(MicrophoneVolumeTooltip));
+            ReadMicrophoneVolume();
 
             var pendingName = Settings.PendingAudioDeviceName;
             var pendingDevice = string.IsNullOrWhiteSpace(pendingName)

@@ -107,6 +107,9 @@ public sealed class AppSettings
     /// <summary>Volume di sistema Windows mostrato e modificato dall'app (0-100).</summary>
     public int SystemVolume { get; set; } = 80;
 
+    /// <summary>Volume del microfono/ingresso audio selezionato (0-100).</summary>
+    public int MicrophoneVolume { get; set; } = 100;
+
     /// <summary>ID del dispositivo audio di uscita scelto (null = predefinito di Windows).</summary>
     public string? AudioOutputDeviceId { get; set; }
 

@@ -260,11 +260,20 @@
                                 <TextBlock Text="{Binding Value, ElementName=VoiceVolumeSlider, StringFormat={}{0}%}"
                                            Margin="12,0,0,0" VerticalAlignment="Center" MinWidth="42" />
                             </DockPanel>
-                            <TextBlock Text="{Binding VolumeLabel}" Style="{StaticResource Muted}" Margin="0,4,0,2" />
+                            <TextBlock Text="Volume casse / uscita audio" Style="{StaticResource Muted}" Margin="0,4,0,2"
+                                       ToolTip="{Binding VolumeLabel}" />
                             <DockPanel>
                                 <Slider Minimum="0" Maximum="100" SmallChange="1" LargeChange="10"
                                         Value="{Binding SystemVolume, Mode=TwoWay}" />
                                 <TextBlock Text="{Binding SystemVolume, StringFormat={}{0}%}"
+                                           Margin="12,0,0,0" VerticalAlignment="Center" MinWidth="42" />
+                            </DockPanel>
+                            <TextBlock Text="Volume microfono" Style="{StaticResource Muted}" Margin="0,8,0,2" />
+                            <DockPanel IsEnabled="{Binding HasAudioInputDevice}"
+                                       ToolTip="{Binding MicrophoneVolumeTooltip}">
+                                <Slider Minimum="0" Maximum="100" SmallChange="1" LargeChange="10"
+                                        Value="{Binding MicrophoneVolume, Mode=TwoWay}" />
+                                <TextBlock Text="{Binding MicrophoneVolume, StringFormat={}{0}%}"
                                            Margin="12,0,0,0" VerticalAlignment="Center" MinWidth="42" />
                             </DockPanel>
                         </StackPanel>
