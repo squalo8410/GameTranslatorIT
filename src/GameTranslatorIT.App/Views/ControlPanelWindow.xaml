@@ -271,6 +271,8 @@
                                 <Button Content="Verifica traduzione locale" Command="{Binding TestTranslationCommand}" />
                                 <Button Content="Impostazioni complete" Command="{Binding OpenSettingsCommand}"
                                         Margin="8,0,0,0" />
+                                <Button Content="Log/errori" Command="{Binding OpenDiagnosticCommand}"
+                                        Margin="8,0,0,0" />
                             </DockPanel>
                             <TextBlock Text="{Binding TranslationStatus.Message}" Style="{StaticResource Muted}" Margin="0,0,0,10" />
                             <TextBlock Text="Glossario" Style="{StaticResource Muted}" />

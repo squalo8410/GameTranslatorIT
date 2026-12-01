@@ -389,6 +389,25 @@
 
                 <Border Style="{StaticResource Card}">
                     <StackPanel>
+                        <TextBlock Text="LOG E CONSOLE ERRORI" Style="{StaticResource SubHeading}" />
+                        <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap">
+                            Il log viene scritto su disco in %LOCALAPPDATA%\GameTranslatorIT\Logs e resta disponibile anche dopo la chiusura.
+                            La console errori raccoglie gli errori dell'app; per quelli del motore di traduzione locale avvia il servizio con console.
+                        </TextBlock>
+                        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                            <Button Content="Apri log e console" Width="180" Margin="0,0,10,0"
+                                    Click="OpenDiagnostic_Click" />
+                            <Button Content="Avvia traduzione locale con console" Width="250"
+                                    Click="StartTranslationWithConsole_Click" />
+                            <Button Content="Ripara motore locale" Width="180" Margin="10,0,0,0"
+                                    Click="RepairRuntime_Click" />
+                        </StackPanel>
+                        <TextBlock x:Name="ConsoleHint" Style="{StaticResource Muted}" Margin="0,8,0,0" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
                         <TextBlock Text="SCHERMO INTERO ESCLUSIVO" Style="{StaticResource SubHeading}" />
                         <CheckBox Content="Avvisa quando viene rilevata la modalità schermo intero esclusivo"
                                   IsChecked="{Binding WarnOnExclusiveFullscreen}" />

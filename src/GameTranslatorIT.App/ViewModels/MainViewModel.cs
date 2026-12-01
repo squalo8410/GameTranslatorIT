@@ -79,6 +79,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private bool _updateCheckRunning;
     private bool _updateApplyRunning;
     private bool _languageInstallRunning;
+    private bool _runtimeRepairRunning;
+    private bool _runtimeRepairAttempted;
     private IReadOnlyList<string> _languageInstallFailures = Array.Empty<string>();
     private string _languageInstallStatus = "Modelli locali non ancora verificati";
 
@@ -306,7 +308,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         ? string.Empty
         : "Fallimenti: " + string.Join(", ", _languageInstallFailures);
 
-    public bool CanInstallLanguages => !_languageInstallRunning && !_updateApplyRunning;
+    public bool CanInstallLanguages =>
+        !_languageInstallRunning && !_updateApplyRunning && !_runtimeRepairRunning;
 
     /// <summary>Ultima frase letta a voce; alimenta il pulsante "Riascolta".</summary>
     public string? LastSpokenText
@@ -334,6 +337,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public RelayCommand RefreshLanguagesCommand { get; }
     public RelayCommand RefreshAudioDevicesCommand { get; }
     public RelayCommand OpenSettingsCommand { get; }
+    public RelayCommand OpenDiagnosticCommand { get; }
+    public RelayCommand RepairRuntimeCommand { get; }
     public RelayCommand TestTranslationCommand { get; }
     public RelayCommand ToggleVoiceCommand { get; }
     public RelayCommand ToggleOverlayEditCommand { get; }
@@ -374,6 +379,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         RefreshLanguagesCommand = new RelayCommand(async _ => await RefreshLanguagesAsync());
         RefreshAudioDevicesCommand = new RelayCommand(async _ => await RefreshAudioDevicesAsync());
         OpenSettingsCommand = new RelayCommand(_ => OpenSettings());
+        OpenDiagnosticCommand = new RelayCommand(_ => OpenDiagnostic());
+        RepairRuntimeCommand = new RelayCommand(async _ => await RepairLocalRuntimeAsync());
         TestTranslationCommand = new RelayCommand(async _ => await TestTranslationAsync());
         ToggleVoiceCommand = new RelayCommand(_ => ToggleVoice());
         ToggleOverlayEditCommand = new RelayCommand(_ => ToggleOverlayEdit());
@@ -1096,6 +1103,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
         try
         {
+            await RepairLocalRuntimeAsync(automatic: true).ConfigureAwait(false);
             await EnsureLocalTranslationServiceAsync().ConfigureAwait(false);
             var available = await LanguageCatalog.QueryAsync(
                 Settings.LocalTranslateBaseUrl, Settings.TranslationTimeoutMs).ConfigureAwait(false);
@@ -1145,7 +1153,10 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             await RefreshLanguagesAsync().ConfigureAwait(false);
 
             _languageInstallStatus = result.Message;
-            AppendLog($"Installazione lingue: {result.SucceededLanguages}/{result.RequestedLanguages} riuscite. {result.Message}");
+            AppendLog($"Installazione lingue: {result.SucceededLanguages}/{result.RequestedLanguages} riuscite. {result.Message}",
+                result.FailedLanguages.Count > 0 ? "ERROR" : "INFO");
+            foreach (var detail in result.FailedMessages.Take(10))
+                AppendLog($"Dettaglio fallimento lingua: {detail}", "ERROR");
         }
         catch (Exception ex)
         {
@@ -1445,7 +1456,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         }
         catch (Exception ex)
         {
-            AppendLog($"Avvio automatico del servizio locale non riuscito: {ex.Message}");
+            AppendLog($"Avvio automatico del servizio locale non riuscito: {ex.Message}", "ERROR");
             return false;
         }
 
@@ -1475,7 +1486,9 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _languageRefreshRunning = true;
         try
         {
-            await PortableModelInstaller.EnsureReadyAsync(AppendLog).ConfigureAwait(false);
+            if (!LocalRuntimeRepairService.HasUsableRuntime())
+                await RepairLocalRuntimeAsync(automatic: true).ConfigureAwait(false);
+            await PortableModelInstaller.EnsureReadyAsync(message => AppendLog(message)).ConfigureAwait(false);
             await EnsureLocalTranslationServiceAsync().ConfigureAwait(false);
 
             var ocrTags = LanguageCatalog.GetOcrLanguageTags();
@@ -2354,7 +2367,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         }
         catch (Exception ex)
         {
-            AppendLog($"Errore creazione finestra impostazioni: {ex}");
+            AppendLog($"Errore creazione finestra impostazioni: {ex}", "ERROR");
             return;
         }
         if (window.ShowDialog() != true)
@@ -2391,6 +2404,61 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         AppendLog("Impostazioni salvate e applicate senza riavvio.");
     }
 
+    private async Task<bool> RepairLocalRuntimeAsync(bool automatic = false)
+    {
+        if (_runtimeRepairRunning) return false;
+        if (LocalRuntimeRepairService.HasUsableRuntime()) return true;
+        if (automatic && _runtimeRepairAttempted) return false;
+        _runtimeRepairAttempted = true;
+        _runtimeRepairRunning = true;
+        _languageInstallStatus = "Riparazione del motore locale in corso…";
+        OnPropertyChanged(nameof(LanguageInstallStatus));
+        try
+        {
+            AppendLog("Motore locale assente: ripristino automatico dal pacchetto ufficiale in corso…");
+            StopTranslationProcess();
+            var progress = new Progress<string>(message => AppendLog(message));
+            var result = await new LocalRuntimeRepairService()
+                .RepairAsync(Settings.GitHubToken, progress, CancellationToken.None)
+                .ConfigureAwait(false);
+            _autoStartAttempted = false;
+            _languageInstallStatus = result.Repaired
+                ? "Motore locale ripristinato: riprova l'installazione delle lingue."
+                : result.Message;
+            AppendLog(result.Message, result.Repaired ? "INFO" : "WARN");
+            return result.Repaired;
+        }
+        catch (Exception ex)
+        {
+            _languageInstallStatus = $"Riparazione del motore locale non riuscita: {ex.Message}";
+            AppendLog(_languageInstallStatus, "ERROR");
+            return false;
+        }
+        finally
+        {
+            _runtimeRepairRunning = false;
+            OnPropertyChanged(nameof(LanguageInstallStatus));
+            OnPropertyChanged(nameof(CanInstallLanguages));
+        }
+    }
+
+    private void OpenDiagnostic()
+    {
+        try
+        {
+            AppendLog("Apertura log e console errori…");
+            var window = new DiagnosticWindow
+            {
+                Owner = Application.Current.MainWindow
+            };
+            window.Show();
+        }
+        catch (Exception ex)
+        {
+            AppendLog($"Errore apertura diagnostica: {ex}", "ERROR");
+        }
+    }
+
     private ITranslationProvider CreateProvider()
     {
         var timeout = Math.Clamp(Settings.TranslationTimeoutMs, 500, 30000);
@@ -2418,7 +2486,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         catch (Exception ex)
         {
             TranslationStatus = new ComponentStatus(ComponentState.Errore, ex.Message);
-            AppendLog($"Verifica traduzione non riuscita: {ex.Message}");
+            AppendLog($"Verifica traduzione non riuscita: {ex.Message}", "ERROR");
         }
     }
 
@@ -2447,7 +2515,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
                 var message = result.ErrorMessage ?? "Errore sconosciuto durante la verifica.";
                 UpdateStatus = new ComponentStatus(ComponentState.Errore, message);
                 UpdateStatusText = "Verifica aggiornamenti non riuscita";
-                AppendLog($"Controllo aggiornamenti non riuscito: {message}");
+                AppendLog($"Controllo aggiornamenti non riuscito: {message}", "ERROR");
                 if (!silentErrors)
                     AppendLog("L'app continua a funzionare normalmente. Controlla la connessione o il token GitHub in Impostazioni > Aggiornamenti.");
                 return;
@@ -2482,7 +2550,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         {
             UpdateStatus = new ComponentStatus(ComponentState.Errore, ex.Message);
             UpdateStatusText = "Verifica aggiornamenti non riuscita";
-            AppendLog($"Controllo aggiornamenti interrotto: {ex.Message}");
+            AppendLog($"Controllo aggiornamenti interrotto: {ex.Message}", "ERROR");
         }
         finally
         {
@@ -2585,9 +2653,10 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         else app.Dispatcher.BeginInvoke(action);
     }
 
-    private void AppendLog(string message)
+    private void AppendLog(string message, string level = "INFO")
     {
         var line = $"[{DateTime.Now:HH:mm:ss}] {message}";
+        DiagnosticLogService.Write(message, level);
         Dispatch(() =>
         {
             LogEntries.Insert(0, line);

@@ -327,6 +327,8 @@
                             <Button Content="Pannello di controllo" Command="{Binding OpenControlPanelCommand}" Margin="0,0,0,8" />
                             <Button Content="Verifica traduzione locale" Command="{Binding TestTranslationCommand}" Margin="0,0,0,8" />
                             <Button Content="Impostazioni" Command="{Binding OpenSettingsCommand}" Margin="0,0,0,8" />
+                            <Button Content="Log e errori" Command="{Binding OpenDiagnosticCommand}" Margin="0,0,0,8" />
+                            <Button Content="Ripara motore locale" Command="{Binding RepairRuntimeCommand}" Margin="0,0,0,8" />
                             <Button Content="Sblocca / blocca overlay" Command="{Binding ToggleOverlayEditCommand}"
                                     Margin="0,0,0,8" />
                             <Button Content="Posizione / dimensione overlay…"

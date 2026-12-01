@@ -58,10 +58,21 @@ public sealed class UpdateService
         => CheckAsync(null, cancellationToken);
 
     /// <summary>
+    /// Restituisce l'ultima release pubblica anche quando è già installata: serve
+    /// per riparare i file mancanti senza dover inventare URL diversi da GitHub.
+    /// </summary>
+    internal Task<UpdateCheckResult> FetchLatestAsync(string? token, CancellationToken cancellationToken = default)
+        => CheckAsyncCore(token, true, cancellationToken);
+
+    /// <summary>
     /// Verifica GitHub Releases. Il token è opzionale: serve solo per repository privati
     /// e può arrivare dalle impostazioni locali o da GITHUB_TOKEN (quest'ultimo ha priorità).
     /// </summary>
     public async Task<UpdateCheckResult> CheckAsync(string? token, CancellationToken cancellationToken = default)
+        => await CheckAsyncCore(token, false, cancellationToken).ConfigureAwait(false);
+
+    private async Task<UpdateCheckResult> CheckAsyncCore(
+        string? token, bool allowCurrentVersion, CancellationToken cancellationToken)
     {
         try
         {
@@ -108,7 +119,7 @@ public sealed class UpdateService
             // Usa la stessa normalizzazione a 4 componenti di TryParseVersion: new Version("1.0.3")
             // ha Revision = -1 e verrebbe considerato inferiore a 1.0.3.0, mostrando un falso aggiornamento.
             var current = TryParseVersion(CurrentVersion, out var parsedCurrent) ? parsedCurrent : new Version(0, 0, 0, 0);
-            if (remoteVersion <= current)
+            if (remoteVersion <= current && !allowCurrentVersion)
                 return new UpdateCheckResult(true, null,
                     $"Nessun aggiornamento disponibile (versione installata {current.ToString(3)}).", null);
 

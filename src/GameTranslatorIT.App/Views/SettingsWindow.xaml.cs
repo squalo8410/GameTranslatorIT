@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -211,6 +212,101 @@ public partial class SettingsWindow : Window
             MessageBox.Show(this,
                 "Impossibile aprire le impostazioni di Windows: " + ex.Message,
                 "Lingue OCR", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void OpenDiagnostic_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            new DiagnosticWindow { Owner = this }.Show();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, $"Impossibile aprire il log: {ex.Message}", "Log", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void StartTranslationWithConsole_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var baseUrl = string.IsNullOrWhiteSpace(_settings.LocalTranslateBaseUrl)
+                ? "http://127.0.0.1:5000"
+                : _settings.LocalTranslateBaseUrl.Trim();
+            if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out var uri))
+                throw new InvalidOperationException("URL del servizio locale non valido.");
+
+            var appDirectory = AppContext.BaseDirectory;
+            var runtime = Path.Combine(appDirectory, "Runtime", "LibreTranslate");
+            var portableExe = Path.Combine(runtime, "Scripts", "libretranslate.exe");
+            var portablePython = Path.Combine(runtime, "Scripts", "python.exe");
+            var launcher = Path.Combine(runtime, "avvia-libretranslate.py");
+            var usePython = File.Exists(portablePython) && File.Exists(launcher) && Directory.Exists(Path.Combine(runtime, "Python"));
+            var exe = usePython ? portablePython
+                : File.Exists(portableExe) ? portableExe
+                : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "GameTranslatorIT", "LibreTranslate", "Scripts", "libretranslate.exe");
+            if (!File.Exists(exe))
+                throw new FileNotFoundException("Motore LibreTranslate non trovato. Reinstalla con l'ultimo installer o usa la portable.", exe);
+
+            var start = new ProcessStartInfo(exe)
+            {
+                UseShellExecute = false,
+                CreateNoWindow = false,
+                WorkingDirectory = Path.GetDirectoryName(exe)!
+            };
+            if (usePython)
+            {
+                start.ArgumentList.Add(launcher);
+                start.EnvironmentVariables["PYTHONHOME"] = Path.Combine(runtime, "Python");
+            }
+            start.ArgumentList.Add("--host");
+            start.ArgumentList.Add(uri.Host);
+            start.ArgumentList.Add("--port");
+            start.ArgumentList.Add(uri.Port.ToString());
+            start.ArgumentList.Add("--disable-web-ui");
+            start.EnvironmentVariables["PYTHONIOENCODING"] = "utf-8";
+
+            var models = LocalRuntimeLocator.ResolvePackagesDirectory(
+                string.IsNullOrWhiteSpace(_settings.ArgosPackagesDirectory) ? null : _settings.ArgosPackagesDirectory,
+                File.Exists(portableExe));
+            LocalRuntimeLocator.EnsurePackagesDirectory(models);
+            start.EnvironmentVariables["ARGOS_PACKAGES_DIR"] = models;
+
+            Process.Start(start);
+            ConsoleHint.Text = "Motore avviato in una finestra console: controlla lì gli errori di LibreTranslate/Argos.";
+            DiagnosticLogService.Write("Avviata console del motore di traduzione locale dalla finestra Impostazioni.");
+        }
+        catch (Exception ex)
+        {
+            ConsoleHint.Text = $"Avvio console non riuscito: {ex.Message}";
+            DiagnosticLogService.Write($"Avvio console traduzione locale non riuscito: {ex.Message}", "ERROR");
+            MessageBox.Show(this, ConsoleHint.Text, "Console traduzione", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private async void RepairRuntime_Click(object sender, RoutedEventArgs e)
+    {
+        if (LocalRuntimeRepairService.HasUsableRuntime())
+        {
+            ConsoleHint.Text = "Il motore locale è già presente e completo.";
+            return;
+        }
+        ConsoleHint.Text = "Riparazione del motore locale in corso…";
+        try
+        {
+            var progress = new Progress<string>(message => ConsoleHint.Text = message);
+            var result = await new LocalRuntimeRepairService()
+                .RepairAsync(_settings.GitHubToken, progress, CancellationToken.None);
+            ConsoleHint.Text = result.Message;
+            DiagnosticLogService.Write(result.Message, result.Repaired ? "INFO" : "WARN");
+        }
+        catch (Exception ex)
+        {
+            ConsoleHint.Text = $"Riparazione non riuscita: {ex.Message}";
+            DiagnosticLogService.Write($"Riparazione motore locale non riuscita: {ex.Message}", "ERROR");
+            MessageBox.Show(this, ConsoleHint.Text, "Ripara motore locale", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 

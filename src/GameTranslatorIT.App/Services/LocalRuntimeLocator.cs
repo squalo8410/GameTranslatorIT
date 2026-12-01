@@ -49,25 +49,10 @@ public static class LocalRuntimeLocator
                 ResolvePackagesDirectory(configuredPackagesDirectory, false));
         }
 
-        foreach (var entry in (Environment.GetEnvironmentVariable("PATH") ?? string.Empty)
-                     .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
-        {
-            try
-            {
-                var candidate = Path.Combine(entry.Trim('"'), "python.exe");
-                if (File.Exists(candidate))
-                {
-                    return new LocalRuntime(false, candidate,
-                        Path.GetDirectoryName(candidate) ?? appDirectory, null,
-                        ResolvePackagesDirectory(configuredPackagesDirectory, false));
-                }
-            }
-            catch (ArgumentException)
-            {
-                // Voce PATH non valida: si ignora.
-            }
-        }
-
+        // Non usare un python.exe trovato per caso nel PATH: su un PC senza il
+        // runtime dell'app non ha argostranslate e le installazioni delle lingue
+        // falliscono tutte. L'utente può configurare esplicitamente un Python in
+        // Impostazioni > Lingue; in quel caso viene usato il ramo "configured".
         return null;
     }
 
