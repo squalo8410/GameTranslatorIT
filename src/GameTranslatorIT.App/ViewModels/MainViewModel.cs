@@ -1318,6 +1318,26 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     }
 
     /// <summary>
+    /// Vero se esiste un runtime LibreTranslate utilizzabile accanto all'app
+    /// oppure nella cartella installata dall'EXE.
+    /// </summary>
+    private static bool HasLocalRuntime()
+    {
+        foreach (var directory in new[]
+                 {
+                     Path.Combine(AppContext.BaseDirectory, "Runtime", "LibreTranslate"),
+                     Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                         "GameTranslatorIT", "LibreTranslate")
+                 })
+        {
+            if (File.Exists(Path.Combine(directory, "Scripts", "libretranslate.exe")) &&
+                File.Exists(Path.Combine(directory, "Scripts", "python.exe")))
+                return true;
+        }
+        return false;
+    }
+
+    /// <summary>
     /// Avvia LibreTranslate in background se è installato ma non risponde.
     /// L'utente non deve più lanciare a mano AvviaLibreTranslate.cmd.
     /// </summary>
@@ -1364,7 +1384,13 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         var exe = usePortablePython ? portablePython
             : isPortable ? portableExe
             : installedExe;
-        if (!File.Exists(exe)) return false;
+        if (!File.Exists(exe))
+        {
+            AppendLog("Motore di traduzione locale non trovato: l'app funziona solo con la traduzione online. " +
+                      "Reinstalla GameTranslator IT con l'installer più recente (include il runtime) " +
+                      "oppure usa la copia portable.");
+            return false;
+        }
 
         try
         {
@@ -2499,9 +2525,15 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             UpdateStatusText = "Download e verifica dell'aggiornamento…";
 
             var delta = new DeltaUpdateService();
-            var result = await delta.ApplyAsync(
-                info, Settings.GitHubToken, Settings.UpdateManifestUrl, reporting, CancellationToken.None)
-                .ConfigureAwait(false);
+            // Se il runtime locale manca (installazione EXE vecchia senza Python),
+            // il solo delta non lo aggiungerebbe: si scarica il pacchetto completo,
+            // che include il motore di traduzione e ripara l'installazione.
+            var result = HasLocalRuntime()
+                ? await delta.ApplyAsync(
+                        info, Settings.GitHubToken, Settings.UpdateManifestUrl, reporting, CancellationToken.None)
+                    .ConfigureAwait(false)
+                : new DeltaApplyResult(false,
+                    "Motore di traduzione locale assente: si usa il pacchetto completo per installarlo.", 0, 0);
 
             if (!result.Applied)
             {

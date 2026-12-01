@@ -51,8 +51,9 @@ public sealed class LanguageInstallService
 
         var runtime = LocalRuntimeLocator.Find(_configuredPythonPath, _configuredPackagesDirectory)
             ?? throw new InvalidOperationException(
-                "Python non trovato. Installa il motore LibreTranslate locale dall'installer " +
-                "oppure imposta il percorso di python.exe in Impostazioni > Lingue.");
+                "Motore di traduzione locale non trovato. Reinstalla GameTranslator IT con l'installer " +
+                "più recente (include runtime Python, LibreTranslate e Argos) oppure usa la copia portable; " +
+                "in alternativa imposta il percorso di python.exe in Impostazioni > Lingue.");
 
         LocalRuntimeLocator.EnsurePackagesDirectory(runtime.ArgosPackagesDirectory);
 

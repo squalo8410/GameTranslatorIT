@@ -2,7 +2,7 @@
 
 Software desktop Windows che rileva i sottotitoli dei videogiochi in 58 lingue, li traduce in qualsiasi altra lingua supportata in tempo reale e mostra il risultato in un overlay trasparente sopra il gioco.
 
-**Stato:** FASE 1–10 completate. EXE classico, MSIX firmato, copia portable (anche con tutti i 100 modelli inclusi), aggiornamenti automatici e differenziali via GitHub Releases, installazione bulk delle lingue, eliminazione delle selezioni e supporto completo alle lingue richieste. Versione sorgente e ultima release pubblica: **1.1.4** (`v1.1.4`). Ogni frase viene letta una sola volta e può essere riascoltata con l'apposito pulsante; il pannello **SCHERMI** indica quanti monitor sono rilevati e quale monitor è selezionato. I volumi reali di casse e microfono sono disponibili nel pannello di controllo, nel controllo rapido e nelle impostazioni, mentre il pannello **DISPOSITIVI IN USCITA** resta essenziale.
+**Stato:** FASE 1–10 completate. EXE classico, MSIX firmato, copia portable (anche con tutti i 100 modelli inclusi), aggiornamenti automatici e differenziali via GitHub Releases, installazione bulk delle lingue, eliminazione delle selezioni e supporto completo alle lingue richieste. Versione sorgente e ultima release pubblica: **1.1.5** (`v1.1.5`). L'installer EXE e la portable includono il runtime LibreTranslate con Python, quindi non serve installare Python. Ogni frase viene letta una sola volta e può essere riascoltata con l'apposito pulsante; il pannello **SCHERMI** indica quanti monitor sono rilevati e quale monitor è selezionato. I volumi reali di casse e microfono sono disponibili nel pannello di controllo, nel controllo rapido e nelle impostazioni, mentre il pannello **DISPOSITIVI IN USCITA** resta essenziale.
 
 ---
 
@@ -11,7 +11,7 @@ Software desktop Windows che rileva i sottotitoli dei videogiochi in 58 lingue, 
 - Windows 10 versione 19041 o successiva / Windows 11 (x64).
 - Pacchetto lingua OCR `en-US` installato (Impostazioni → Lingue → Aggiungi una lingua).
 - Almeno una voce TTS italiana installata per la lettura vocale.
-- Per la traduzione locale: Python 3.10+ (lo script `installer\LibreTranslate\SetupLibreTranslate.ps1` crea l'ambiente virtuale e installa LibreTranslate/Argos). Nell'EXE classico serve Internet **solo la prima volta** per scaricare i 100 modelli disponibili (50 lingue). Le edizioni portable `Completo` e `Essenziali` includono già runtime e modelli; la portable standard può ricomporre i modelli dagli archivi `GameTranslatorIT-Models` della release.
+- Per la traduzione locale: nessun Python richiesto. L'installer EXE e la portable includono il runtime LibreTranslate/Argos con Python; al primo utilizzo serve Internet **solo** per scaricare i modelli Argos mancanti. Se il motore locale non parte, reinstalla con l'installer più recente oppure usa la copia portable e premi **INSTALLA TUTTE LE LINGUE**.
 - Per leggere sottotitoli in una lingua diversa da inglese/italiano serve il corrispondente pacchetto OCR di Windows (Impostazioni → Lingue → Aggiungi una lingua). Il pulsante **Installa altre lingue OCR di Windows…** apre direttamente quella pagina.
 
 ---
@@ -83,9 +83,9 @@ Tutti gli output sono in `dist\installer\`.
 
 ### EXE classico — scegli tu la cartella
 
-`GameTranslatorIT-Setup-1.1.4.exe` (circa 55 MB), interfaccia solo in italiano.
+`GameTranslatorIT-Setup-1.1.5.exe` (interfaccia solo in italiano). L'installer include il runtime LibreTranslate con Python: non serve installare Python né altri prerequisiti di sviluppo.
 Durante l'installazione compare la pagina **Cartella di destinazione**: puoi scegliere qualsiasi cartella. Il predefinito è `%LOCALAPPDATA%\Programs\GameTranslatorIT`, scrivibile senza diritti di amministratore.
-Al termine puoi installare il motore di traduzione locale e avviare l'app.
+Al termine avvia l'app e premi **INSTALLA TUTTE LE LINGUE** per scaricare i modelli Argos mancanti.
 
 Ricostruzione:
 
@@ -112,9 +112,9 @@ dotnet restore installer\MSIX\MsixTools.csproj
 
 ### Copia portable — scegli tu la cartella
 
-- `GameTranslatorIT-Portable-1.1.4.zip`: cartella `GameTranslatorIT` con app, runtime LibreTranslate autonomo (Python incluso) e launcher. Nessuna installazione, nessun registro modificato. Se accanto alla cartella estrai anche gli archivi `GameTranslatorIT-Models-1.0.9.part*.zip`, l'app li verifica (SHA256) e li estrae automaticamente in `Models\argos-translate\packages` al primo avvio; altrimenti usa i modelli installati nel profilo utente.
-- `GameTranslatorIT-Portable-Essenziali-1.1.4.zip`: **non pubblicata nella release CI 1.1.4**, perché la build salta i modelli da ~10 GB. Resta disponibile `GameTranslatorIT-Portable-Essenziali-1.0.9.zip`; per generarla in locale esegui `BuildRelease.ps1 -Version 1.1.4` senza `-SkipModelAssets`.
-- `GameTranslatorIT-Portable-Completo-1.1.4.zip`: portable con **tutti i 100 modelli** (~10 GB). Viene generata solo in locale e non è pubblicata su GitHub perché supera il limite di 2 GB per asset.
+- `GameTranslatorIT-Portable-1.1.5.zip`: cartella `GameTranslatorIT` con app, runtime LibreTranslate autonomo (Python incluso) e launcher. Nessuna installazione, nessun registro modificato. Se accanto alla cartella estrai anche gli archivi `GameTranslatorIT-Models-1.0.9.part*.zip`, l'app li verifica (SHA256) e li estrae automaticamente in `Models\argos-translate\packages` al primo avvio; altrimenti usa i modelli installati nel profilo utente.
+- `GameTranslatorIT-Portable-Essenziali-1.1.5.zip`: **non pubblicata nella release CI 1.1.5**, perché la build salta i modelli da ~10 GB. Resta disponibile `GameTranslatorIT-Portable-Essenziali-1.0.9.zip`; per generarla in locale esegui `BuildRelease.ps1 -Version 1.1.5` senza `-SkipModelAssets`.
+- `GameTranslatorIT-Portable-Completo-1.1.5.zip`: portable con **tutti i 100 modelli** (~10 GB). Viene generata solo in locale e non è pubblicata su GitHub perché supera il limite di 2 GB per asset.
 
 `installer\Portable\CopiaPortable.cmd` fa la stessa cosa con una finestra di selezione cartella.
 
@@ -233,7 +233,19 @@ Sono selezionabili **58 lingue**: le 55 richieste più azero, esperanto e kirghi
 
 `albanese, arabo, azero, basco, bengalese, bulgaro, catalano, cinese semplificato, cinese tradizionale, ceco, danese, olandese, esperanto, estone, finlandese, francese, galiziano, tedesco, greco, ebraico, hindi, ungherese, indonesiano, irlandese, inglese, italiano, giapponese, coreano, kirghiso, lettone, lituano, malese, norvegese, persiano, polacco, portoghese, portoghese brasiliano, rumeno, russo, slovacco, sloveno, spagnolo, swahili, svedese, filippino, thai, turco, ucraino, urdu, vietnamita`.
 
-I modelli Argos vengono scaricati dall'app o da `SetupLibreTranslate.ps1` al primo avvio dell'EXE classico. Dalla versione 1.1.1 la cartella attiva è `%LOCALAPPDATA%\GameTranslatorIT\Models\argos-translate\packages`, oppure il percorso impostato in **Impostazioni → LINGUE E TRADUZIONE → Cartella modelli Argos**: in questo modo un junction rotto nel profilo non blocca più l'installazione delle lingue. Le portable includono i modelli (Completo/Essenziali) oppure li ricompono dagli archivi della release; in assenza di archivi l'app usa comunque la cartella configurata. I 100 modelli occupano circa 9,8 GB, per questo su GitHub vengono pubblicati come più archivi separati.
+I modelli Argos vengono scaricati dall'app con **INSTALLA TUTTE LE LINGUE**. Dalla versione 1.1.1 la cartella attiva è `%LOCALAPPDATA%\GameTranslatorIT\Models\argos-translate\packages`, oppure il percorso impostato in **Impostazioni → LINGUE E TRADUZIONE → Cartella modelli Argos**: in questo modo un junction rotto nel profilo non blocca più l'installazione delle lingue. Le portable includono i modelli (Completo/Essenziali) oppure li ricompono dagli archivi della release; in assenza di archivi l'app usa comunque la cartella configurata. I 100 modelli occupano circa 9,8 GB, per questo su GitHub vengono pubblicati come più archivi separati. Lo script `installer\LibreTranslate\SetupLibreTranslate.ps1` resta solo come riparazione manuale per chi ha un Python di sistema: non è più necessario per l'installazione normale.
+
+### Riparazione del motore locale
+
+Se compare `HttpRequestException ... (127.0.0.1:5000)` e **INSTALLA TUTTE LE LINGUE** non parte, il servizio LibreTranslate locale non è in esecuzione o il runtime manca:
+
+1. Chiudi l'app e reinstalla con `GameTranslatorIT-Setup-<versione>.exe` più recente: l'installer include `Runtime\LibreTranslate` con Python e non richiede Python di sistema. Impostazioni, selezioni e modelli in `%LOCALAPPDATA%\GameTranslatorIT` restano invariati.
+2. In alternativa usa `GameTranslatorIT-Portable-<versione>.zip` estratto in una cartella qualsiasi e avvia `Avvia GameTranslator IT.cmd`.
+3. Apri l'app e controlla il log: deve comparire `Cartella modelli Argos attiva: ...` e il servizio deve rispondere su `http://127.0.0.1:5000/languages`.
+4. Premi **INSTALLA TUTTE LE LINGUE**: vengono scaricate solo le coppie Argos mancanti; se qualcuna fallisce usa **Riprova fallimenti**.
+5. Se la porta 5000 è occupata da un altro programma, chiudilo oppure cambia URL/porta in **Impostazioni → LINGUE E TRADUZIONE**.
+
+L'app elimina automaticamente i processi LibreTranslate obsoleti rimasti appesi, ma non tocca altri programmi che non siano Python/LibreTranslate della propria cartella o in ascolto sulla porta configurata.
 
 ### Fallback online esplicito (8 lingue)
 
@@ -279,7 +291,7 @@ Le richieste usano UTF-8 (form-urlencoded o query codificata). L'overlay adotta 
 ### Procedura da eseguire su PC pulito
 
 1. Copiare `GameTranslatorIT-Setup-<versione>.exe` e il relativo `.sha256` su un PC senza Python e senza profilo `GameTranslatorIT`. Verificare con `Get-FileHash -Algorithm SHA256` che l'hash coincida.
-2. Eseguire l'EXE, scegliere una cartella qualsiasi e confermare il collegamento desktop se previsto. Controllare che la cartella predefinita sia `%LOCALAPPDATA%\Programs\GameTranslatorIT`, che non servano diritti di amministratore e che nel log non compaia alcun percorso `C:\Users\corci`.
+2. Eseguire l'EXE, scegliere una cartella qualsiasi e confermare il collegamento desktop se previsto. Controllare che la cartella predefinita sia `%LOCALAPPDATA%\Programs\GameTranslatorIT`, che non servano diritti di amministratore e che nel log non compaia alcun percorso `C:\Users\corci`. Verificare che esista `<cartella>\Runtime\LibreTranslate\Scripts\python.exe` e che l'app avvii il servizio locale senza Python installato nel sistema.
 3. Avviare l'app: verificare enumerazione monitor e finestre, **Trova il gioco attivo**, overlay su gioco in finestra/borderless e fallback su monitor secondario o sola voce in schermo intero esclusivo.
 4. Nei dispositivi scegliere uscita audio, microfono e voce TTS italiana reali; provare F1–F12 (muto), Ctrl+F1–F12 (selezione) e Ctrl+Alt+F1–F12 (disattiva).
 5. Creare quattro selezioni, eliminarne una con **ELIMINA SELEZIONE**, confermare e riavviare l'app: la selezione eliminata non deve ricomparire, le altre devono restare identiche. Verificare che **Disattiva** invece la mantenga salvata.

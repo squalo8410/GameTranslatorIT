@@ -3,7 +3,12 @@
 
 #define MyAppName "GameTranslator IT"
 #ifndef MyAppVersion
-  #define MyAppVersion "1.1.4"
+  #define MyAppVersion "1.1.5"
+#endif
+; Runtime LibreTranslate con Python incluso: lo prepara BuildRelease.ps1 e lo
+; passa con /DRuntimeDir. In questo modo l'EXE funziona anche senza Python.
+#ifndef RuntimeDir
+  #define RuntimeDir "..\..\dist\runtime\LibreTranslate"
 #endif
 #define MyAppPublisher "GameTranslator IT"
 #define MyAppExeName "GameTranslatorIT.App.exe"
@@ -18,7 +23,7 @@ VersionInfoProductVersion={#MyAppVersion}
 VersionInfoProductName={#MyAppName}
 AppPublisher={#MyAppPublisher}
 ; La cartella di destinazione viene scelta dall'utente nella pagina dedicata.
-; {userpf} ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¨ sempre scrivibile senza diritti di amministratore.
+; {userpf} è sempre scrivibile senza diritti di amministratore.
 DefaultDirName={userpf}\GameTranslatorIT
 DisableDirPage=no
 DisableProgramGroupPage=yes
@@ -37,6 +42,9 @@ Name: "italian"; MessagesFile: "compiler:Languages\Italian.isl"
 
 [Files]
 Source: "..\..\dist\GameTranslatorIT\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+; Motore di traduzione locale autonomo: Python e LibreTranslate/Argos sono
+; inclusi, così l'app funziona su PC senza Python e senza ambiente di sviluppo.
+Source: "{#RuntimeDir}\*"; DestDir: "{app}\Runtime\LibreTranslate"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\LibreTranslate\SetupLibreTranslate.ps1"; DestDir: "{app}\tools"; Flags: ignoreversion
 Source: "..\..\src\GameTranslatorIT.App\Resources\GameTranslatorIT.ico"; DestDir: "{app}"; Flags: ignoreversion
 
@@ -48,7 +56,6 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilen
 Name: "desktopicon"; Description: "Crea una icona sul desktop"; GroupDescription: "Icone:"
 
 [Run]
-Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\tools\SetupLibreTranslate.ps1"""; Description: "Installa il motore di traduzione locale (richiede Python 3)"; Flags: postinstall nowait skipifsilent
 Filename: "{app}\{#MyAppExeName}"; Description: "Avvia {#MyAppName}"; Flags: nowait postinstall skipifsilent
 
 [UninstallDelete]

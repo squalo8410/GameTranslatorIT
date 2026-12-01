@@ -130,6 +130,14 @@ jobs:
           $app = @(Get-ChildItem -LiteralPath $extract -Directory | Select-Object -First 1)
           if ($app.Count -eq 0) { Write-Host "Cartella app non trovata: si procede senza delta."; exit 0 }
           "base=$($app[0].FullName)" >> $env:GITHUB_OUTPUT
+
+          # Riutilizza il runtime LibreTranslate (Python incluso) della portable
+          # precedente: evita pip in CI e mantiene identico il motore locale.
+          $runtime = Join-Path $app[0].FullName 'Runtime\LibreTranslate'
+          if (Test-Path -LiteralPath (Join-Path $runtime 'Scripts\libretranslate.exe')) {
+            "runtime=$runtime" >> $env:GITHUB_OUTPUT
+            Write-Host "Runtime riusato dalla baseline: $runtime"
+          }
           Write-Host "Baseline differenziale: $($app[0].FullName) (release $previous)"
 
       - name: Compila EXE, ZIP, MSIX, manifest e checksum
@@ -140,6 +148,7 @@ jobs:
           PFX_PASSWORD: ${{ secrets.MSIX_PFX_PASSWORD }}
           MSIX_SKIP: ${{ steps.msix.outputs.skip }}
           DELTA_BASE: ${{ steps.delta.outputs.base }}
+          RUNTIME_BASE: ${{ steps.delta.outputs.runtime }}
         run: |
           # I modelli (~10 GB) superano il limite GitHub di 2 GB: gli asset
           # GameTranslatorIT-Models*.zip e le portable con modelli vengono caricati
@@ -150,6 +159,7 @@ jobs:
             SkipModelAssets = $true
           }
           if (-not [string]::IsNullOrWhiteSpace($env:DELTA_BASE)) { $buildParams.DeltaBasePath = $env:DELTA_BASE }
+          if (-not [string]::IsNullOrWhiteSpace($env:RUNTIME_BASE)) { $buildParams.RuntimeLibreTranslatePath = $env:RUNTIME_BASE }
           if ($env:MSIX_SKIP -eq 'false') {
             $buildParams.PfxPath = $env:PFX_PATH
             $buildParams.PfxPassword = $env:PFX_PASSWORD

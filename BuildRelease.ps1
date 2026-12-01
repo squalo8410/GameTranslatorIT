@@ -50,6 +50,15 @@ function Find-7Zip {
 
 $sevenZip = Find-7Zip
 
+function Test-CompleteRuntime {
+    param([string]$Directory)
+    if ([string]::IsNullOrWhiteSpace($Directory)) { return $false }
+    return (Test-Path -LiteralPath (Join-Path $Directory 'Scripts\libretranslate.exe')) -and
+           (Test-Path -LiteralPath (Join-Path $Directory 'Scripts\python.exe')) -and
+           (Test-Path -LiteralPath (Join-Path $Directory 'avvia-libretranslate.py')) -and
+           (Test-Path -LiteralPath (Join-Path $Directory 'Python\python.exe'))
+}
+
 function New-ZipFromPaths {
     param(
         [Parameter(Mandatory = $true)][string[]]$Paths,
@@ -88,7 +97,7 @@ function New-PortableStage {
     New-Item -ItemType Directory -Force -Path $app | Out-Null
 
     Get-ChildItem -LiteralPath $publishDir -Force |
-        Where-Object { $_.Name -notin @('AppxManifest.xml', 'images') } |
+        Where-Object { $_.Name -notin @('AppxManifest.xml', 'images', 'Runtime') } |
         Copy-Item -Destination $app -Recurse -Force
 
     $launcher = Join-Path $app 'Avvia GameTranslator IT.cmd'
@@ -264,6 +273,51 @@ if ($LASTEXITCODE -ne 0) { throw "Pubblicazione non riuscita." }
     (Join-Path $publishDir 'version.json'),
     ('{{"version":"{0}"}}' -f $Version) + "`n")
 
+Write-Host "=== Runtime LibreTranslate (installer e portable) ==="
+$canonicalRuntime = Join-Path $root 'dist\runtime\LibreTranslate'
+$runtimeSource = $RuntimeLibreTranslatePath
+if ([string]::IsNullOrWhiteSpace($runtimeSource)) {
+    $installedRuntime = Join-Path $env:LOCALAPPDATA 'GameTranslatorIT\LibreTranslate'
+    if (Test-Path -LiteralPath (Join-Path $installedRuntime 'Scripts\libretranslate.exe')) {
+        $runtimeSource = $installedRuntime
+    }
+}
+if ([string]::IsNullOrWhiteSpace($runtimeSource) -or
+    -not (Test-Path -LiteralPath (Join-Path $runtimeSource 'Scripts\libretranslate.exe'))) {
+    $runtimeSource = $canonicalRuntime
+}
+
+# Il runtime deve essere autonomo: Python incluso e launcher dedicato. I wrapper
+# .exe creati da pip contengono il percorso assoluto della macchina di build e
+# non funzionerebbero su un altro PC, quindi non bastano.
+if (-not (Test-CompleteRuntime $runtimeSource)) {
+    $samePath = $false
+    try {
+        $samePath = [string]::Equals(
+            [System.IO.Path]::GetFullPath($runtimeSource),
+            [System.IO.Path]::GetFullPath($canonicalRuntime),
+            [System.StringComparison]::OrdinalIgnoreCase)
+    }
+    catch { $samePath = $false }
+
+    if (-not $samePath) {
+        Write-Host "Copia del runtime in $canonicalRuntime per completarlo..."
+        if (Test-Path -LiteralPath $canonicalRuntime) {
+            Remove-Item -LiteralPath $canonicalRuntime -Recurse -Force
+        }
+        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $canonicalRuntime) | Out-Null
+        Copy-Item -LiteralPath $runtimeSource -Destination $canonicalRuntime -Recurse -Force
+    }
+    $runtimeSource = $canonicalRuntime
+    & (Join-Path $root 'installer\LibreTranslate\BuildRuntime.ps1') -OutputDir $runtimeSource
+    if ($LASTEXITCODE -ne 0) { throw "Preparazione runtime LibreTranslate non riuscita." }
+    if (-not (Test-CompleteRuntime $runtimeSource)) {
+        throw "Runtime LibreTranslate incompleto (Python o launcher mancanti): $runtimeSource"
+    }
+}
+$runtimeSource = [System.IO.Path]::GetFullPath($runtimeSource)
+Write-Host "Runtime: $runtimeSource"
+
 Write-Host "=== Installer EXE ==="
 $iscc = (Get-Command ISCC.exe -ErrorAction SilentlyContinue).Source
 if ([string]::IsNullOrWhiteSpace($iscc)) {
@@ -277,7 +331,7 @@ if ([string]::IsNullOrWhiteSpace($iscc)) {
 if ([string]::IsNullOrWhiteSpace($iscc) -or -not (Test-Path -LiteralPath $iscc)) {
     throw "ISCC.exe non trovato. Installa Inno Setup 6 oppure aggiungi ISCC.exe al PATH."
 }
-& $iscc (Join-Path $root 'installer\InnoSetup\GameTranslatorIT.iss') "/DMyAppVersion=$Version"
+& $iscc (Join-Path $root 'installer\InnoSetup\GameTranslatorIT.iss') "/DMyAppVersion=$Version" "/DRuntimeDir=$runtimeSource"
 if ($LASTEXITCODE -ne 0) { throw "Compilazione installer non riuscita." }
 
 $setupSource = Join-Path $distDir "GameTranslatorIT-Setup-$Version.exe"
@@ -298,20 +352,7 @@ if (-not $SkipMsix) {
 }
 
 Write-Host "=== Runtime LibreTranslate per le portable ==="
-$runtimeSource = $RuntimeLibreTranslatePath
-if ([string]::IsNullOrWhiteSpace($runtimeSource)) {
-    $installedRuntime = Join-Path $env:LOCALAPPDATA 'GameTranslatorIT\LibreTranslate'
-    if (Test-Path -LiteralPath (Join-Path $installedRuntime 'Scripts\libretranslate.exe')) {
-        $runtimeSource = $installedRuntime
-    }
-}
-if ([string]::IsNullOrWhiteSpace($runtimeSource) -or
-    -not (Test-Path -LiteralPath (Join-Path $runtimeSource 'Scripts\libretranslate.exe'))) {
-    $runtimeSource = Join-Path $root 'dist\runtime\LibreTranslate'
-    & (Join-Path $root 'installer\LibreTranslate\BuildRuntime.ps1') -OutputDir $runtimeSource
-    if ($LASTEXITCODE -ne 0) { throw "Preparazione runtime LibreTranslate non riuscita." }
-}
-Write-Host "Runtime: $runtimeSource"
+Write-Host "Runtime già pronto: $runtimeSource"
 
 $manifestPath = ''
 $partFiles = @()
