@@ -2,7 +2,7 @@
 
 Software desktop Windows che rileva i sottotitoli dei videogiochi in 58 lingue, li traduce in qualsiasi altra lingua supportata in tempo reale e mostra il risultato in un overlay trasparente sopra il gioco.
 
-**Stato:** FASE 1â€“10 completate. EXE classico, MSIX firmato, copia portable (anche con tutti i 100 modelli inclusi), aggiornamenti automatici e differenziali via GitHub Releases, installazione bulk delle lingue, eliminazione delle selezioni e supporto completo alle lingue richieste. Versione sorgente e ultima release pubblica: **1.1.8** (`v1.1.8`). L'installer EXE e la portable includono il runtime LibreTranslate con Python, quindi non serve installare Python. Log persistenti e console errori sono disponibili dall'app; se il motore locale manca dopo un aggiornamento differenziale, l'app puÃ² ripararlo da solo o con il pulsante **Ripara motore locale**. Ogni frase viene letta una sola volta e puÃ² essere riascoltata con l'apposito pulsante; il pannello **SCHERMI** indica quanti monitor sono rilevati e quale monitor Ã¨ selezionato. I volumi reali di casse e microfono sono disponibili nel pannello di controllo, nel controllo rapido e nelle impostazioni, mentre il pannello **DISPOSITIVI IN USCITA** resta essenziale.
+**Stato:** FASE 1â€“10 completate. EXE classico, MSIX firmato, copia portable (anche con tutti i 100 modelli inclusi), aggiornamenti automatici e differenziali via GitHub Releases, installazione bulk delle lingue, eliminazione delle selezioni e supporto completo alle lingue richieste. Versione sorgente e ultima release pubblica: **1.1.9** (`v1.1.9`). L'installer EXE e la portable includono il runtime LibreTranslate con Python, quindi non serve installare Python. Log persistenti e console errori sono disponibili dall'app; se il motore locale manca dopo un aggiornamento differenziale, l'app puÃ² ripararlo da solo o con il pulsante **Ripara motore locale**. Ogni frase viene letta una sola volta e puÃ² essere riascoltata con l'apposito pulsante; il pannello **SCHERMI** indica quanti monitor sono rilevati e quale monitor Ã¨ selezionato. I volumi reali di casse e microfono sono disponibili nel pannello di controllo, nel controllo rapido e nelle impostazioni, mentre il pannello **DISPOSITIVI IN USCITA** resta essenziale.
 
 ---
 
@@ -83,7 +83,7 @@ Tutti gli output sono in `dist\installer\`.
 
 ### EXE classico â€” scegli tu la cartella
 
-`GameTranslatorIT-Setup-1.1.8.exe` (interfaccia solo in italiano). L'installer include il runtime LibreTranslate con Python: non serve installare Python nÃ© altri prerequisiti di sviluppo.
+`GameTranslatorIT-Setup-1.1.9.exe` (interfaccia solo in italiano). L'installer include il runtime LibreTranslate con Python: non serve installare Python nÃ© altri prerequisiti di sviluppo.
 Durante l'installazione compare la pagina **Cartella di destinazione**: puoi scegliere qualsiasi cartella. Il predefinito Ã¨ `%LOCALAPPDATA%\Programs\GameTranslatorIT`, scrivibile senza diritti di amministratore.
 Al termine avvia l'app e premi **INSTALLA TUTTE LE LINGUE** per scaricare i modelli Argos mancanti.
 
@@ -112,9 +112,9 @@ dotnet restore installer\MSIX\MsixTools.csproj
 
 ### Copia portable â€” scegli tu la cartella
 
-- `GameTranslatorIT-Portable-1.1.8.zip`: cartella `GameTranslatorIT` con app, runtime LibreTranslate autonomo (Python incluso) e launcher. Nessuna installazione, nessun registro modificato. Se accanto alla cartella estrai anche gli archivi `GameTranslatorIT-Models-1.0.9.part*.zip`, l'app li verifica (SHA256) e li estrae automaticamente in `Models\argos-translate\packages` al primo avvio; altrimenti usa i modelli installati nel profilo utente.
-- `GameTranslatorIT-Portable-Essenziali-1.1.8.zip`: **non pubblicata nella release CI 1.1.8**, perchÃ© la build salta i modelli da ~10 GB. Resta disponibile `GameTranslatorIT-Portable-Essenziali-1.1.8.zip`; per generarla in locale esegui `BuildRelease.ps1 -Version 1.1.8` senza `-SkipModelAssets`.
-- `GameTranslatorIT-Portable-Completo-1.1.8.zip`: portable con **tutti i 100 modelli** (~10 GB). Viene generata solo in locale e non Ã¨ pubblicata su GitHub perchÃ© supera il limite di 2 GB per asset.
+- `GameTranslatorIT-Portable-1.1.9.zip`: cartella `GameTranslatorIT` con app, runtime LibreTranslate autonomo (Python incluso) e launcher. Nessuna installazione, nessun registro modificato. Se accanto alla cartella estrai anche gli archivi `GameTranslatorIT-Models-1.0.9.part*.zip`, l'app li verifica (SHA256) e li estrae automaticamente in `Models\argos-translate\packages` al primo avvio; altrimenti usa i modelli installati nel profilo utente.
+- `GameTranslatorIT-Portable-Essenziali-1.1.9.zip`: **non pubblicata nella release CI 1.1.9**, perchÃ© la build salta i modelli da ~10 GB. Resta disponibile `GameTranslatorIT-Portable-Essenziali-1.1.9.zip`; per generarla in locale esegui `BuildRelease.ps1 -Version 1.1.9` senza `-SkipModelAssets`.
+- `GameTranslatorIT-Portable-Completo-1.1.9.zip`: portable con **tutti i 100 modelli** (~10 GB). Viene generata solo in locale e non Ã¨ pubblicata su GitHub perchÃ© supera il limite di 2 GB per asset.
 
 `installer\Portable\CopiaPortable.cmd` fa la stessa cosa con una finestra di selezione cartella.
 
@@ -239,7 +239,7 @@ I modelli Argos vengono scaricati dall'app con **INSTALLA TUTTE LE LINGUE**. Dal
 
 Se compare `HttpRequestException ... (127.0.0.1:5000)` e **INSTALLA TUTTE LE LINGUE** non parte, il servizio LibreTranslate locale non Ã¨ in esecuzione o il runtime manca:
 
-1. Dalla 1.1.8 premi **Ripara motore locale** nella finestra principale o nelle impostazioni: quando controlla le lingue l'app lo fa anche in automatico. Viene scaricata solo la portable ufficiale della release corrente, verificata con SHA256, e viene copiato esclusivamente `Runtime\LibreTranslate`, con backup e rollback. Impostazioni, selezioni e modelli in `%LOCALAPPDATA%\GameTranslatorIT` restano invariati.
+1. Dalla 1.1.9 premi **Ripara motore locale** nella finestra principale o nelle impostazioni: quando controlla le lingue l'app lo fa anche in automatico. Viene scaricata solo la portable ufficiale della release corrente, verificata con SHA256, e viene copiato esclusivamente `Runtime\LibreTranslate`, con backup e rollback. Impostazioni, selezioni e modelli in `%LOCALAPPDATA%\GameTranslatorIT` restano invariati.
 2. Se la riparazione non Ã¨ possibile (per esempio GitHub non Ã¨ raggiungibile), chiudi l'app e reinstalla con `GameTranslatorIT-Setup-<versione>.exe` piÃ¹ recente: l'installer include `Runtime\LibreTranslate` con Python e non richiede Python di sistema.
 3. In alternativa usa `GameTranslatorIT-Portable-<versione>.zip` estratto in una cartella qualsiasi e avvia `Avvia GameTranslator IT.cmd`.
 4. Apri l'app e controlla **Log e errori** (file anche in `%LOCALAPPDATA%\GameTranslatorIT\Logs`): deve comparire `Cartella modelli Argos attiva: ...` e il servizio deve rispondere su `http://127.0.0.1:5000/languages`.

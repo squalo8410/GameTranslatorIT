@@ -36,6 +36,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private string? _lastLanguageSignature;
     private bool _isRefreshingLanguageOptions;
     private bool _suppressCaptureModeAutoSwitch;
+    private bool _refreshingDevices;
     private bool _isRunning;
     private bool _forceVoice;
     private bool _disposed;
@@ -88,6 +89,27 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public AppSettings Settings { get; }
 
     public ObservableCollection<MonitorInfo> Monitors { get; } = new();
+
+    /// <summary>
+    /// Monitor selezionato per la cattura. È una proprietà notificante (non un
+    /// binding diretto a Settings) così l'elenco può essere aggiornato ogni pochi
+    /// secondi senza perdere la selezione e senza rendere la tendina inutilizzabile.
+    /// </summary>
+    public int SelectedMonitorIndex
+    {
+        get => Settings.SelectedMonitorIndex;
+        set
+        {
+            if (_refreshingDevices) return;
+            if (value < 0 || value >= Monitors.Count) return;
+            if (Settings.SelectedMonitorIndex == value) return;
+
+            Settings.SelectedMonitorIndex = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(MonitorSummary));
+            ApplyMonitorSelection();
+        }
+    }
 
     /// <summary>
     /// Riepilogo mostrato accanto al selettore: numero di monitor rilevati e
@@ -958,6 +980,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     {
         // Ricaricare le collection può far scattare SelectionChanged: in quel caso
         // non deve cambiare la modalità di cattura scelta dall'utente.
+        _refreshingDevices = true;
         _suppressCaptureModeAutoSwitch = true;
         _suppressGameWindowApply = true;
         var handle = Settings.SelectedWindowHandle;
@@ -965,13 +988,16 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         var title = Settings.SelectedWindowTitle;
         try
         {
-            Monitors.Clear();
-            foreach (var monitor in Win32DisplayEnumerator.GetMonitors()) Monitors.Add(monitor);
+            // I monitor vengono riconciliati in place: svuotare la collezione
+            // azzererebbe la selezione della tendina ogni 4 secondi e renderebbe
+            // impossibile scegliere un monitor durante l'aggiornamento periodico.
+            ReconcileMonitors(Win32DisplayEnumerator.GetMonitors());
             Windows.Clear();
             foreach (var window in Win32DisplayEnumerator.GetWindows(Environment.ProcessId)) Windows.Add(window);
 
             if (Settings.SelectedMonitorIndex < 0 || Settings.SelectedMonitorIndex >= Monitors.Count)
                 Settings.SelectedMonitorIndex = 0;
+            OnPropertyChanged(nameof(SelectedMonitorIndex));
             OnPropertyChanged(nameof(MonitorSummary));
 
             var stillThere = Windows.FirstOrDefault(w =>
@@ -994,6 +1020,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         }
         finally
         {
+            _refreshingDevices = false;
             _suppressCaptureModeAutoSwitch = false;
             _suppressGameWindowApply = false;
             OnPropertyChanged(nameof(SelectedGameWindow));
@@ -1001,6 +1028,31 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
         _pipeline?.UpdateTargets(Monitors.ToList(), Windows.ToList());
     }
+
+    /// <summary>
+    /// Aggiorna l'elenco dei monitor riutilizzando le voci invariate: la tendina
+    /// mantiene così l'indice selezionato anche durante il refresh automatico.
+    /// </summary>
+    private void ReconcileMonitors(IReadOnlyList<MonitorInfo> monitors)
+    {
+        for (var i = 0; i < monitors.Count; i++)
+        {
+            if (i < Monitors.Count && SameMonitor(Monitors[i], monitors[i])) continue;
+            if (i < Monitors.Count) Monitors[i] = monitors[i];
+            else Monitors.Add(monitors[i]);
+        }
+
+        while (Monitors.Count > monitors.Count)
+            Monitors.RemoveAt(Monitors.Count - 1);
+    }
+
+    private static bool SameMonitor(MonitorInfo left, MonitorInfo right) =>
+        left.Index == right.Index &&
+        left.Handle == right.Handle &&
+        string.Equals(left.Name, right.Name, StringComparison.Ordinal) &&
+        left.IsPrimary == right.IsPrimary &&
+        left.Bounds == right.Bounds &&
+        left.WorkArea == right.WorkArea;
 
     /// <summary>Aggiorna periodicamente monitor, finestre e area di cattura senza fermare la pipeline.</summary>
     private void StartDeviceRefreshTimer()
@@ -1579,13 +1631,30 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         AppendLog("Lingue aggiornate in tempo reale (nessun riavvio dell'app).");
     }
 
-    /// <summary>Scegliere un monitor attiva subito la cattura a schermo intero.</summary>
-    public void SelectMonitor()
+    /// <summary>
+    /// Applica subito il monitor scelto: se la cattura non è ancora a schermo
+    /// intero la attiva; altrimenti salva e, se necessario, riavvia la pipeline
+    /// affinché la nuova area di cattura venga usata.
+    /// </summary>
+    private void ApplyMonitorSelection()
     {
-        OnPropertyChanged(nameof(MonitorSummary));
-        if (_suppressCaptureModeAutoSwitch || Settings.CaptureMode == CaptureMode.FullScreen) return;
-        Settings.CaptureMode = CaptureMode.FullScreen;
-        SaveAndRestartIfRunning("Cattura su schermo intero attivata dalla scelta del monitor.");
+        if (_suppressCaptureModeAutoSwitch || _refreshingDevices) return;
+        if (Settings.SelectedMonitorIndex < 0 || Settings.SelectedMonitorIndex >= Monitors.Count) return;
+
+        var monitor = Monitors[Settings.SelectedMonitorIndex];
+        if (Settings.CaptureMode != CaptureMode.FullScreen)
+        {
+            Settings.CaptureMode = CaptureMode.FullScreen;
+            OnPropertyChanged(nameof(Settings));
+            SaveAndRestartIfRunning("Cattura su schermo intero attivata dalla scelta del monitor.");
+            return;
+        }
+
+        _settingsService.Save(Settings);
+        if (IsRunning)
+            SaveAndRestartIfRunning($"Monitor di cattura impostato su {monitor.Name}.");
+        else
+            AppendLog($"Monitor selezionato: {monitor.Name}.");
     }
 
     /// <summary>Scegliere una finestra attiva subito la cattura della finestra di gioco.</summary>
@@ -1593,6 +1662,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     {
         if (_suppressCaptureModeAutoSwitch || Settings.CaptureMode == CaptureMode.GameWindow) return;
         Settings.CaptureMode = CaptureMode.GameWindow;
+        OnPropertyChanged(nameof(Settings));
         SaveAndRestartIfRunning("Cattura della finestra di gioco attivata dalla scelta della finestra.");
     }
 

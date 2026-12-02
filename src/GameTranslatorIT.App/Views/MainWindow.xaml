@@ -126,8 +126,7 @@
                             <TextBlock Text="{Binding MonitorSummary}" Style="{StaticResource Muted}" Margin="0,0,0,6"
                                        TextWrapping="Wrap" />
                             <ComboBox ItemsSource="{Binding Monitors}" DisplayMemberPath="Name"
-                                      SelectedIndex="{Binding Settings.SelectedMonitorIndex}"
-                                      SelectionChanged="MonitorSetting_Changed"
+                                      SelectedIndex="{Binding SelectedMonitorIndex, Mode=TwoWay}"
                                       ToolTip="Scegliendo un monitor si attiva automaticamente la cattura a schermo intero" />
                             <Button Content="Aggiorna monitor e finestre" Command="{Binding RefreshDevicesCommand}"
                                     HorizontalAlignment="Left" Margin="0,12,0,0" />

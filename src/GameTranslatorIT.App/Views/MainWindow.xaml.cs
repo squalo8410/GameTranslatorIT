@@ -27,12 +27,6 @@ public partial class MainWindow : Window
         _viewModel?.SaveLanguageSettings();
     }
 
-    private void MonitorSetting_Changed(object sender, SelectionChangedEventArgs e)
-    {
-        if (sender is not ComboBox { IsLoaded: true, SelectedIndex: >= 0 }) return;
-        _viewModel?.SelectMonitor();
-    }
-
     private void WindowSetting_Changed(object sender, SelectionChangedEventArgs e)
     {
         if (sender is not ComboBox { IsLoaded: true, SelectedValue: not null }) return;
