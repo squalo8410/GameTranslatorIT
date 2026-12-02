@@ -411,12 +411,15 @@
                         <TextBlock Text="SCHERMO INTERO ESCLUSIVO" Style="{StaticResource SubHeading}" />
                         <CheckBox Content="Avvisa quando viene rilevata la modalità schermo intero esclusivo"
                                   IsChecked="{Binding WarnOnExclusiveFullscreen}" />
-                        <TextBlock Text="Fallback quando l'overlay non è visibile" Style="{StaticResource Muted}" Margin="0,10,0,4" />
-                        <ComboBox x:Name="OverlayFallbackCombo" DisplayMemberPath="." SelectedItem="{Binding OverlayFallback}" />
+                        <TextBlock Text="Fallback per schermo intero esclusivo (non usato con la finestra di gioco)"
+                                   Style="{StaticResource Muted}" Margin="0,10,0,4" />
+                        <ComboBox x:Name="OverlayFallbackCombo" DisplayMemberPath="Label"
+                                  SelectedValuePath="Value" SelectedValue="{Binding OverlayFallback}" />
                         <TextBlock Style="{StaticResource Muted}" Margin="0,8,0,0">
                             In schermo intero esclusivo una finestra normale non può essere composta sopra il gioco.
                             Il fallback consigliato usa un monitor secondario; se l'overlay resta coperto,
-                            puoi attivare anche la lettura vocale o usare solo la voce.
+                            puoi attivare anche la lettura vocale. <Run FontWeight="SemiBold"
+                            Text="Solo voce nasconde il riquadro" />: scegli Solo avviso se vuoi continuare a vedere le traduzioni.
                         </TextBlock>
                     </StackPanel>
                 </Border>

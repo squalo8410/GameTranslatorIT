@@ -49,7 +49,14 @@ public partial class SettingsWindow : Window
         GitHubTokenBox.Password = settings.GitHubToken ?? string.Empty;
 
         OverlayPositionCombo.ItemsSource = Enum.GetValues<OverlayPosition>();
-        OverlayFallbackCombo.ItemsSource = Enum.GetValues<OverlayFallback>();
+        OverlayFallbackCombo.ItemsSource = new[]
+        {
+            new OverlayFallbackOption(OverlayFallback.SoloAvviso, "Solo avviso (overlay visibile)"),
+            new OverlayFallbackOption(OverlayFallback.MonitorSecondario, "Monitor secondario"),
+            new OverlayFallbackOption(OverlayFallback.SecondaryMonitorAndVoice, "Monitor secondario + voce"),
+            new OverlayFallbackOption(OverlayFallback.SoloVoce, "Solo voce (overlay nascosto)")
+        };
+        OverlayFallbackCombo.SelectedValue = settings.OverlayFallback;
         RegionCountCombo.ItemsSource = Enumerable.Range(1, 12).ToArray();
 
         var voices = ItalianSpeechService.GetInstalledVoices();
@@ -446,4 +453,6 @@ public partial class SettingsWindow : Window
             return false;
         }
     }
+
+    private sealed record OverlayFallbackOption(OverlayFallback Value, string Label);
 }

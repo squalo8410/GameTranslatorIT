@@ -2277,6 +2277,16 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     private (ScreenRect Area, bool ShowOverlay, bool ForceVoice) ResolveOverlayFallback(ScreenRect sourceArea)
     {
+        // Il fallback serve solo quando l'overlay non può essere composto sopra il gioco
+        // (schermo intero esclusivo). Nella cattura della finestra di gioco l'overlay è
+        // sempre visibile: "Solo voce" non deve nasconderlo.
+        if (Settings.CaptureMode != CaptureMode.FullScreen)
+        {
+            if (Settings.OverlayFallback != OverlayFallback.SoloAvviso)
+                AppendLog("Overlay sempre attivo con la finestra di gioco: fallback schermo intero ignorato.");
+            return (sourceArea, true, false);
+        }
+
         switch (Settings.OverlayFallback)
         {
             case OverlayFallback.SoloVoce:
