@@ -1,8 +1,10 @@
+using System.IO;
 using Windows.Devices.Enumeration;
 using Windows.Media.Audio;
 using Windows.Media.Core;
 using Windows.Media.Render;
 using Windows.Media.SpeechSynthesis;
+using Windows.Storage.Streams;
 
 namespace GameTranslatorIT.Tts;
 
@@ -20,10 +22,32 @@ public sealed record SpeechVoice(string Name, string Language)
 /// </summary>
 public sealed class ItalianSpeechService : IDisposable
 {
-    private readonly List<AudioGraph> _graphs = new();
-    private readonly List<AudioDeviceOutputNode> _outputNodes = new();
-    private readonly List<MediaSourceAudioInputNode> _sourceNodes = new();
-    private readonly List<MediaSource> _mediaSources = new();
+    private sealed class OutputTarget : IDisposable
+    {
+        public required string Key { get; init; }
+        public required AudioGraph Graph { get; init; }
+        public required AudioDeviceOutputNode Output { get; init; }
+        public MediaSourceAudioInputNode? SourceNode { get; set; }
+        public MediaSource? MediaSource { get; set; }
+
+        public void DisposePlayback()
+        {
+            SourceNode?.Dispose();
+            SourceNode = null;
+            MediaSource?.Dispose();
+            MediaSource = null;
+        }
+
+        public void Dispose()
+        {
+            DisposePlayback();
+            Output.Dispose();
+            Graph.Dispose();
+        }
+    }
+
+    private readonly object _gate = new();
+    private readonly Dictionary<string, OutputTarget> _targets = new(StringComparer.OrdinalIgnoreCase);
     private DeviceInformation? _outputDevice;
     private bool _playOnAllDevices;
     private bool _disposed;
@@ -110,73 +134,126 @@ public sealed class ItalianSpeechService : IDisposable
     public async Task SpeakAsync(string text, int volume, int rate)
     {
         if (_disposed) throw new ObjectDisposedException(nameof(ItalianSpeechService));
-        if (string.IsNullOrWhiteSpace(text)) return;
+        var clean = NormalizeText(text);
+        if (string.IsNullOrWhiteSpace(clean)) return;
         if (VoiceName is null && !Initialize())
             throw new InvalidOperationException("Nessuna voce installata in Windows.");
 
-        var voice = GetInstalledVoices().FirstOrDefault(v =>
+        var voiceInfo = GetInstalledVoices().FirstOrDefault(v =>
             string.Equals(v.Name, VoiceName, StringComparison.OrdinalIgnoreCase));
+        var voice = voiceInfo is null
+            ? null
+            : SpeechSynthesizer.AllVoices.FirstOrDefault(v =>
+                string.Equals(v.DisplayName, voiceInfo.Name, StringComparison.OrdinalIgnoreCase));
+
         var targets = await ResolveTargetsAsync().ConfigureAwait(false);
+        StopPlayback();
 
-        Stop();
-        var created = false;
-        string? lastError = null;
-        foreach (var target in targets)
+        // Sintesi una sola volta, poi si riusa l'audio per ogni uscita attiva.
+        byte[] audioBytes;
+        using (var synthesizer = new SpeechSynthesizer())
         {
-            using var synthesizer = new SpeechSynthesizer();
-            if (voice is not null)
-            {
-                var installed = SpeechSynthesizer.AllVoices.FirstOrDefault(v =>
-                    string.Equals(v.DisplayName, voice.Name, StringComparison.OrdinalIgnoreCase));
-                if (installed is not null) synthesizer.Voice = installed;
-            }
+            if (voice is not null) synthesizer.Voice = voice;
             synthesizer.Options.AudioVolume = Math.Clamp(volume / 100.0, 0, 1);
-            synthesizer.Options.SpeakingRate = Math.Clamp(rate / 100.0, 0.5, 2.0);
+            // Leggermente più lento del valore grezzo: rende la lettura più chiara.
+            var speakingRate = Math.Clamp((rate / 100.0) * 0.92, 0.5, 1.5);
+            synthesizer.Options.SpeakingRate = speakingRate;
+            synthesizer.Options.AudioPitch = 1.0;
 
-            var stream = await synthesizer.SynthesizeTextToStreamAsync(text);
-            var settings = new AudioGraphSettings(AudioRenderCategory.Speech);
-            if (target is not null) settings.PrimaryRenderDevice = target;
-
-            var graphResult = await AudioGraph.CreateAsync(settings);
-            if (graphResult.Status != AudioGraphCreationStatus.Success)
+            var ssml = BuildSsml(clean, voice?.Language, speakingRate);
+            SpeechSynthesisStream stream;
+            try
             {
-                lastError = $"AudioGraph non disponibile: {graphResult.Status}";
-                continue;
+                stream = await synthesizer.SynthesizeSsmlToStreamAsync(ssml);
+            }
+            catch
+            {
+                stream = await synthesizer.SynthesizeTextToStreamAsync(clean);
             }
 
-            var graph = graphResult.Graph;
-            var outputResult = await graph.CreateDeviceOutputNodeAsync();
-            if (outputResult.Status != AudioDeviceNodeCreationStatus.Success)
-            {
-                lastError = $"Nodo audio di uscita non creato: {outputResult.Status}";
-                graph.Dispose();
-                continue;
-            }
-
-            var mediaSource = MediaSource.CreateFromStream(stream, "audio/wav");
-            var inputResult = await graph.CreateMediaSourceAudioInputNodeAsync(mediaSource);
-            if (inputResult.Status != MediaSourceAudioInputNodeCreationStatus.Success)
-            {
-                lastError = $"Sorgente audio non creata: {inputResult.Status}";
-                mediaSource.Dispose();
-                outputResult.DeviceOutputNode.Dispose();
-                graph.Dispose();
-                continue;
-            }
-
-            inputResult.Node.AddOutgoingConnection(outputResult.DeviceOutputNode);
-            _graphs.Add(graph);
-            _outputNodes.Add(outputResult.DeviceOutputNode);
-            _mediaSources.Add(mediaSource);
-            _sourceNodes.Add(inputResult.Node);
-            created = true;
+            using (stream)
+                audioBytes = await ReadAllBytesAsync(stream).ConfigureAwait(false);
         }
 
-        if (!created)
+        var created = 0;
+        string? lastError = null;
+        foreach (var device in targets)
+        {
+            try
+            {
+                var target = await GetOrCreateTargetAsync(device).ConfigureAwait(false);
+                var mediaSource = MediaSource.CreateFromStream(CreateMemoryStream(audioBytes), "audio/wav");
+                var inputResult = await target.Graph.CreateMediaSourceAudioInputNodeAsync(mediaSource);
+                if (inputResult.Status != MediaSourceAudioInputNodeCreationStatus.Success)
+                {
+                    lastError = $"Sorgente audio non creata: {inputResult.Status}";
+                    mediaSource.Dispose();
+                    continue;
+                }
+
+                target.DisposePlayback();
+                target.MediaSource = mediaSource;
+                target.SourceNode = inputResult.Node;
+                target.SourceNode.AddOutgoingConnection(target.Output);
+                target.Graph.Start();
+                created++;
+            }
+            catch (Exception ex)
+            {
+                lastError = ex.Message;
+            }
+        }
+
+        if (created == 0)
             throw new InvalidOperationException(lastError
                 ?? "Nessun dispositivo di uscita audio disponibile per la voce.");
+    }
 
-        foreach (var graph in _graphs) graph.Start();
+    private static string NormalizeText(string text)
+    {
+        var clean = text.Replace('\r', ' ').Replace('\n', ' ').Trim();
+        while (clean.Contains("  ", StringComparison.Ordinal))
+            clean = clean.Replace("  ", " ", StringComparison.Ordinal);
+        // Piccole pause aiutano la scansione senza cambiare il significato.
+        clean = clean.Replace("...", "…")
+            .Replace("…", ", ")
+            .Replace(":", ", ")
+            .Replace(";", ", ");
+        return clean.Trim();
+    }
+
+    private static string BuildSsml(string text, string? language, double rate)
+    {
+        var lang = string.IsNullOrWhiteSpace(language) ? "it-IT" : language;
+        var escaped = System.Security.SecurityElement.Escape(text) ?? string.Empty;
+        var ratePercent = Math.Clamp((int)Math.Round((rate - 1.0) * 100), -30, 20);
+        var rateAttr = ratePercent == 0 ? "0%" : $"{ratePercent:+0;-0}%";
+        return $"<speak version='1.0' xml:lang='{lang}'><prosody rate='{rateAttr}' pitch='default'>{escaped}</prosody></speak>";
+    }
+
+    private static InMemoryRandomAccessStream CreateMemoryStream(byte[] bytes)
+    {
+        var stream = new InMemoryRandomAccessStream();
+        using (var writer = new DataWriter(stream.GetOutputStreamAt(0)))
+        {
+            writer.WriteBytes(bytes);
+            writer.StoreAsync().AsTask().GetAwaiter().GetResult();
+            writer.FlushAsync().AsTask().GetAwaiter().GetResult();
+        }
+        stream.Seek(0);
+        return stream;
+    }
+
+    private static async Task<byte[]> ReadAllBytesAsync(IRandomAccessStream stream)
+    {
+        stream.Seek(0);
+        var size = stream.Size;
+        if (size == 0) return Array.Empty<byte>();
+        using var reader = new DataReader(stream.GetInputStreamAt(0));
+        await reader.LoadAsync((uint)size);
+        var bytes = new byte[size];
+        reader.ReadBytes(bytes);
+        return bytes;
     }
 
     private async Task<IReadOnlyList<DeviceInformation?>> ResolveTargetsAsync()
@@ -195,17 +272,65 @@ public sealed class ItalianSpeechService : IDisposable
         }
     }
 
-    /// <summary>Interrompe subito la frase in corso.</summary>
+    private async Task<OutputTarget> GetOrCreateTargetAsync(DeviceInformation? device)
+    {
+        var key = device?.Id ?? "__default__";
+        lock (_gate)
+        {
+            if (_targets.TryGetValue(key, out var existing)) return existing;
+        }
+
+        var settings = new AudioGraphSettings(AudioRenderCategory.Speech);
+        if (device is not null) settings.PrimaryRenderDevice = device;
+        var graphResult = await AudioGraph.CreateAsync(settings);
+        if (graphResult.Status != AudioGraphCreationStatus.Success)
+            throw new InvalidOperationException($"AudioGraph non disponibile: {graphResult.Status}");
+
+        var graph = graphResult.Graph;
+        var outputResult = await graph.CreateDeviceOutputNodeAsync();
+        if (outputResult.Status != AudioDeviceNodeCreationStatus.Success)
+        {
+            graph.Dispose();
+            throw new InvalidOperationException($"Nodo audio di uscita non creato: {outputResult.Status}");
+        }
+
+        var target = new OutputTarget
+        {
+            Key = key,
+            Graph = graph,
+            Output = outputResult.DeviceOutputNode
+        };
+        lock (_gate)
+        {
+            if (_targets.TryGetValue(key, out var existing))
+            {
+                target.Dispose();
+                return existing;
+            }
+            _targets[key] = target;
+        }
+        return target;
+    }
+
+    /// <summary>Interrompe la frase in corso mantenendo i grafici audio pronti.</summary>
+    private void StopPlayback()
+    {
+        lock (_gate)
+        {
+            foreach (var target in _targets.Values)
+                target.DisposePlayback();
+        }
+    }
+
+    /// <summary>Interrompe subito la frase in corso e rilascia i dispositivi audio.</summary>
     public void Stop()
     {
-        foreach (var node in _sourceNodes) node.Dispose();
-        foreach (var node in _outputNodes) node.Dispose();
-        foreach (var source in _mediaSources) source.Dispose();
-        foreach (var graph in _graphs) graph.Dispose();
-        _sourceNodes.Clear();
-        _outputNodes.Clear();
-        _mediaSources.Clear();
-        _graphs.Clear();
+        lock (_gate)
+        {
+            foreach (var target in _targets.Values)
+                target.Dispose();
+            _targets.Clear();
+        }
     }
 
     public void Dispose()

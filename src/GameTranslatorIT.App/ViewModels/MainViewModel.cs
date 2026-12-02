@@ -1635,6 +1635,23 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         Start();
     }
 
+    /// <summary>
+    /// Quando la traduzione è già attiva, una nuova selezione deve essere visibile subito
+    /// nell'overlay, senza aspettare che OCR trovi testo in quella zona.
+    /// </summary>
+    private void ShowSelectedRegionPreview(CaptureRegionConfig region)
+    {
+        if (!_overlay.IsVisible) return;
+        _overlay.ShowTranslation(
+            "Area selezionata. Quando appare testo, qui vedrai la traduzione in italiano.",
+            $"{region.Name}: in attesa di testo…",
+            Settings.ShowOriginalAndTranslation,
+            region.Id,
+            region.Name,
+            region.Muted,
+            ModeLabel(region.MuteMode));
+    }
+
     private CaptureRegionConfig? ResolveRegion(object? parameter) => parameter switch
     {
         CaptureRegionConfig config => config,
@@ -1889,6 +1906,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             OnPropertyChanged(nameof(UseCaptureRegions));
             OnPropertyChanged(nameof(RegionsSummary));
             SaveAndRestartIfRunning($"Riquadro '{region.Name}' selezionato: {region.Coordinates}.");
+            ShowSelectedRegionPreview(region);
         });
     }
 
