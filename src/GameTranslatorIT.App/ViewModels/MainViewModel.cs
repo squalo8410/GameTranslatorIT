@@ -62,6 +62,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private QuickControlWindow? _quickControl;
     private bool _systemMuted;
     private DispatcherTimer? _pendingDeviceTimer;
+    private DispatcherTimer? _overlayPreviewTimer;
     private int _subtitleCount;
     private int _translationCount;
     private string _statusText = "Pronto";
@@ -1641,15 +1642,45 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     /// </summary>
     private void ShowSelectedRegionPreview(CaptureRegionConfig region)
     {
-        if (!_overlay.IsVisible) return;
+        var area = ResolveArea();
+        if (area.Width <= 0 || area.Height <= 0) return;
+
+        _overlayPreviewTimer?.Stop();
+        _overlay.SetTargetArea(area);
+        _overlay.ApplySettings();
+        if (!_overlay.IsVisible)
+        {
+            _overlay.Show();
+            WindowCaptureExclusion.Exclude(_overlay);
+        }
+
         _overlay.ShowTranslation(
             "Area selezionata. Quando appare testo, qui vedrai la traduzione in italiano.",
-            $"{region.Name}: in attesa di testo…",
+            IsRunning
+                ? $"{region.Name}: in attesa di testo…"
+                : $"{region.Name}: premi AVVIA TRADUZIONE per iniziare.",
             Settings.ShowOriginalAndTranslation,
             region.Id,
             region.Name,
             region.Muted,
             ModeLabel(region.MuteMode));
+
+        if (IsRunning) return;
+
+        // Se la traduzione non è attiva mostriamo comunque il riquadro per qualche
+        // secondo: serve a confermare subito che la selezione è stata salvata.
+        _overlayPreviewTimer ??= new DispatcherTimer { Interval = TimeSpan.FromSeconds(8) };
+        _overlayPreviewTimer.Tick -= HideIdleOverlayPreview;
+        _overlayPreviewTimer.Tick += HideIdleOverlayPreview;
+        _overlayPreviewTimer.Start();
+    }
+
+    private void HideIdleOverlayPreview(object? sender, EventArgs e)
+    {
+        _overlayPreviewTimer?.Stop();
+        if (IsRunning) return;
+        _overlay.ClearTranslations();
+        _overlay.Hide();
     }
 
     private CaptureRegionConfig? ResolveRegion(object? parameter) => parameter switch
@@ -2218,6 +2249,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
         var (overlayArea, showOverlay, forceVoice) = ResolveOverlayFallback(area);
         _forceVoice = forceVoice;
+        _overlayPreviewTimer?.Stop();
+        _overlay.SetEditMode(false);
         _overlay.SetTargetArea(overlayArea);
         _overlay.ApplySettings();
         if (showOverlay) _overlay.Show(); else _overlay.Hide();
@@ -2256,6 +2289,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _pipeline = null;
         _speech.Stop();
         _speakingRegionId = null;
+        _overlayPreviewTimer?.Stop();
+        _overlay.SetEditMode(false);
         _overlay.ClearTranslations();
         _overlay.Hide();
         _pendingSpeech.Clear();
@@ -2714,6 +2749,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _languageRefreshTimer = null;
         _deviceRefreshTimer?.Stop();
         _deviceRefreshTimer = null;
+        _overlayPreviewTimer?.Stop();
+        _overlayPreviewTimer = null;
         _updateTimer?.Dispose();
         _updateTimer = null;
         _updateWindow?.Close();
