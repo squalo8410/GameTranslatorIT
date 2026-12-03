@@ -3,7 +3,7 @@
 
 #define MyAppName "GameTranslator IT"
 #ifndef MyAppVersion
-  #define MyAppVersion "1.1.10"
+  #define MyAppVersion "1.1.11"
 #endif
 ; Runtime LibreTranslate con Python incluso: lo prepara BuildRelease.ps1 e lo
 ; passa con /DRuntimeDir. In questo modo l'EXE funziona anche senza Python.

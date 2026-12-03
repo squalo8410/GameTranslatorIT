@@ -198,6 +198,12 @@ public sealed class AppSettings
     public string GitHubToken { get; set; } = string.Empty;
 
     /// <summary>
+    /// Ultimo nome utente inserito nel modulo di assistenza. Non è un account e
+    /// non autentica nulla: serve solo a precompilare il campo richiesto.
+    /// </summary>
+    public string SupportUserName { get; set; } = string.Empty;
+
+    /// <summary>
     /// URL HTTPS di un manifest di aggiornamento alternativo. Vuoto = viene cercato
     /// tra gli asset della release GitHub, esattamente come i pacchetti già pubblicati.
     /// Può essere sovrascritto dalla variabile GITUPDATER_MANIFEST_URL.

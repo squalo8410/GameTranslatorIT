@@ -61,6 +61,9 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private IntPtr _hotkeyHwnd;
     private ControlPanelWindow? _controlPanel;
     private QuickControlWindow? _quickControl;
+    private readonly BackendClient _backendClient = new();
+    private SupportWindow? _supportWindow;
+    private AdminTicketsWindow? _adminTicketsWindow;
     private bool _systemMuted;
     private DispatcherTimer? _pendingDeviceTimer;
     private DispatcherTimer? _overlayPreviewTimer;
@@ -357,6 +360,16 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
+    /// <summary>Sessione amministratore in memoria, verificata dal servizio locale.</summary>
+    public AdminSession Admin { get; }
+
+    public bool IsAdmin => Admin.IsAdmin;
+
+    public string AdminSessionText => Admin.IsAdmin && Admin.ExpiresAt is { } expires
+        ? $"Accesso amministratore attivo. Sessione valida fino alle {expires.ToLocalTime():HH:mm}. " +
+          "Nessun privilegio viene salvato: alla chiusura dell'app serve un nuovo accesso."
+        : string.Empty;
+
     /// <summary>Avanzamento dell'installazione massiva dei modelli locali.</summary>
     public string LanguageInstallStatus => _languageInstallStatus;
 
@@ -428,6 +441,10 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public RelayCommand CheckForUpdatesCommand { get; }
     public RelayCommand InstallAllLanguagesCommand { get; }
     public RelayCommand RetryFailedLanguagesCommand { get; }
+    public RelayCommand OpenSupportCommand { get; }
+    public RelayCommand OpenAdminLoginCommand { get; }
+    public RelayCommand OpenAdminTicketsCommand { get; }
+    public RelayCommand AdminLogoutCommand { get; }
 
     /// <summary>Valori disponibili per il numero di riquadri nel pannello di controllo.</summary>
     public IEnumerable<int> RegionCounts => Enumerable.Range(0, 13);
@@ -440,6 +457,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         Settings = settingsService.Load();
         _provider = CreateProvider();
         _overlay = new OverlayWindow(Settings, () => _settingsService.Save(Settings));
+        Admin = new AdminSession(_backendClient);
+        Admin.PropertyChanged += OnAdminPropertyChanged;
 
         StartCommand = new RelayCommand(_ => Start(), _ => !IsRunning);
         StopCommand = new RelayCommand(_ => Stop(), _ => IsRunning);
@@ -470,6 +489,10 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         CheckForUpdatesCommand = new RelayCommand(async _ => await CheckForUpdatesAsync(true, false));
         InstallAllLanguagesCommand = new RelayCommand(async _ => await InstallMissingLanguagesAsync(false), _ => CanInstallLanguages);
         RetryFailedLanguagesCommand = new RelayCommand(async _ => await InstallMissingLanguagesAsync(true), _ => CanInstallLanguages);
+        OpenSupportCommand = new RelayCommand(_ => OpenSupport());
+        OpenAdminLoginCommand = new RelayCommand(_ => OpenAdminLogin(), _ => !Admin.IsAdmin);
+        OpenAdminTicketsCommand = new RelayCommand(_ => OpenAdminTickets(), _ => Admin.IsAdmin);
+        AdminLogoutCommand = new RelayCommand(async _ => await AdminLogoutAsync(), _ => Admin.IsAdmin);
 
         if (!string.IsNullOrWhiteSpace(Settings.LoadWarning))
             AppendLog(Settings.LoadWarning);
@@ -2642,6 +2665,132 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
+    private void OnAdminPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        Dispatch(() =>
+        {
+            OnPropertyChanged(nameof(IsAdmin));
+            OnPropertyChanged(nameof(AdminSessionText));
+            OpenAdminLoginCommand.RaiseCanExecuteChanged();
+            OpenAdminTicketsCommand.RaiseCanExecuteChanged();
+            AdminLogoutCommand.RaiseCanExecuteChanged();
+
+            if (!Admin.IsAdmin)
+            {
+                _adminTicketsWindow?.Close();
+                _adminTicketsWindow = null;
+            }
+        });
+    }
+
+    private void OpenSupport()
+    {
+        Dispatch(() =>
+        {
+            if (_supportWindow is { IsVisible: true })
+            {
+                _supportWindow.Activate();
+                return;
+            }
+
+            try
+            {
+                _supportWindow = new SupportWindow(_backendClient, Settings.SupportUserName, RememberSupportUserName)
+                {
+                    Owner = Application.Current.MainWindow
+                };
+                _supportWindow.Closed += (_, _) => _supportWindow = null;
+                _supportWindow.Show();
+                AppendLog("Chat assistenza aperta.");
+            }
+            catch (Exception ex)
+            {
+                AppendLog($"Errore apertura chat assistenza: {ex.Message}", "ERROR");
+            }
+        });
+    }
+
+    private void RememberSupportUserName(string userName)
+    {
+        var name = userName.Trim();
+        if (string.Equals(Settings.SupportUserName, name, StringComparison.Ordinal)) return;
+        Settings.SupportUserName = name;
+        _settingsService.Save(Settings);
+    }
+
+    private void OpenAdminLogin()
+    {
+        Dispatch(() =>
+        {
+            if (Admin.IsAdmin) return;
+            try
+            {
+                var window = new AdminLoginWindow(Admin)
+                {
+                    Owner = Application.Current.MainWindow
+                };
+                if (window.ShowDialog() == true)
+                {
+                    AppendLog("Accesso amministratore autorizzato dal servizio locale.");
+                    OnPropertyChanged(nameof(IsAdmin));
+                    OnPropertyChanged(nameof(AdminSessionText));
+                }
+                else
+                {
+                    AppendLog("Accesso amministratore annullato.");
+                }
+            }
+            catch (Exception ex)
+            {
+                AppendLog($"Errore apertura accesso amministratore: {ex.Message}", "ERROR");
+            }
+        });
+    }
+
+    private void OpenAdminTickets()
+    {
+        Dispatch(() =>
+        {
+            if (!Admin.IsAdmin)
+            {
+                AppendLog("Dashboard assistenza riservata agli amministratori.", "WARN");
+                return;
+            }
+
+            if (_adminTicketsWindow is { IsVisible: true })
+            {
+                _adminTicketsWindow.Activate();
+                return;
+            }
+
+            try
+            {
+                _adminTicketsWindow = new AdminTicketsWindow(_backendClient, Admin, CurrentVersion)
+                {
+                    Owner = Application.Current.MainWindow
+                };
+                _adminTicketsWindow.Closed += (_, _) => _adminTicketsWindow = null;
+                _adminTicketsWindow.Show();
+                AppendLog("Dashboard assistenza aperta in modalità amministratore.");
+            }
+            catch (Exception ex)
+            {
+                AppendLog($"Errore apertura dashboard assistenza: {ex.Message}", "ERROR");
+            }
+        });
+    }
+
+    private async Task AdminLogoutAsync()
+    {
+        await Admin.LogoutAsync();
+        Dispatch(() =>
+        {
+            _adminTicketsWindow?.Close();
+            _adminTicketsWindow = null;
+        });
+        AppendLog("Uscita dalla modalità amministratore: tornato all'uso normale.");
+    }
+
     private ITranslationProvider CreateProvider()
     {
         var timeout = Math.Clamp(Settings.TranslationTimeoutMs, 500, 30000);
@@ -2877,6 +3026,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _hotkeys?.Dispose();
         _controlPanel?.Close();
         _quickControl?.Close();
+        _supportWindow?.Close();
+        _adminTicketsWindow?.Close();
         _overlay.Close();
         _speech.Dispose();
         _disposed = true;

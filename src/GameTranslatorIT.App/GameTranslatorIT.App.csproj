@@ -17,6 +17,7 @@
     <ProjectReference Include="..\GameTranslatorIT.Translation\GameTranslatorIT.Translation.csproj" />
     <ProjectReference Include="..\GameTranslatorIT.Overlay\GameTranslatorIT.Overlay.csproj" />
     <ProjectReference Include="..\GameTranslatorIT.Tts\GameTranslatorIT.Tts.csproj" />
+    <ProjectReference Include="..\GameTranslatorIT.Server\GameTranslatorIT.Server.csproj" />
   </ItemGroup>
 
 </Project>

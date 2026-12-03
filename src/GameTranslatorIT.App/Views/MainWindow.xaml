@@ -329,6 +329,16 @@
                             <Button Content="Pannello di controllo" Command="{Binding OpenControlPanelCommand}" Margin="0,0,0,8" />
                             <Button Content="Verifica traduzione locale" Command="{Binding TestTranslationCommand}" Margin="0,0,0,8" />
                             <Button Content="Impostazioni" Command="{Binding OpenSettingsCommand}" Margin="0,0,0,8" />
+                            <Button Content="Chat Assistenza" Command="{Binding OpenSupportCommand}" Margin="0,0,0,8" />
+                            <Button Content="Accesso Admin" Command="{Binding OpenAdminLoginCommand}" Margin="0,0,0,8"
+                                    Visibility="{Binding IsAdmin, Converter={StaticResource InverseBoolToVis}}" />
+                            <Button Content="Dashboard assistenza (Admin)" Command="{Binding OpenAdminTicketsCommand}"
+                                    Margin="0,0,0,8"
+                                    Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}" />
+                            <Button Content="Esci da amministratore" Command="{Binding AdminLogoutCommand}"
+                                    Style="{StaticResource StopButton}" FontSize="14" Padding="14,8"
+                                    Margin="0,0,0,8"
+                                    Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}" />
                             <Button Content="Log e errori" Command="{Binding OpenDiagnosticCommand}" Margin="0,0,0,8" />
                             <Button Content="Ripara motore locale" Command="{Binding RepairRuntimeCommand}" Margin="0,0,0,8" />
                             <Button Content="Sblocca / blocca overlay" Command="{Binding ToggleOverlayEditCommand}"
@@ -347,6 +357,15 @@
 
             <!-- Colonna destra -->
             <StackPanel Grid.Column="1">
+                <Border Style="{StaticResource Card}" Margin="0,0,0,14"
+                        Background="#332A1A0C" BorderBrush="{StaticResource App.Accent}"
+                        Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}">
+                    <StackPanel>
+                        <TextBlock Text="MODALITÀ AMMINISTRATORE ATTIVA"
+                                   Foreground="{StaticResource App.Accent}" FontWeight="Bold" />
+                        <TextBlock Text="{Binding AdminSessionText}" Style="{StaticResource Muted}" Margin="0,4,0,0" />
+                    </StackPanel>
+                </Border>
                 <Border Style="{StaticResource Card}" Margin="0,0,0,14">
                     <StackPanel>
                         <TextBlock Text="CONTROLLO RAPIDO" Style="{StaticResource SubHeading}" />

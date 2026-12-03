@@ -1,0 +1,140 @@
+<Window x:Class="GameTranslatorIT.App.Views.AdminTicketsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Dashboard assistenza — Modalità amministratore"
+        Height="760" Width="1120" MinHeight="640" MinWidth="940"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <Grid Margin="18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Margin="0,0,0,12">
+            <TextBlock Text="DASHBOARD ASSISTENZA" Style="{StaticResource Heading}" />
+            <TextBlock Style="{StaticResource Muted}" Margin="0,4,0,0"
+                       Text="Le azioni di questa finestra sono autorizzate dal servizio locale tramite la sessione amministratore." />
+            <TextBlock x:Name="AdminInfoText" Foreground="{StaticResource App.Accent}" FontWeight="SemiBold"
+                       Margin="0,4,0,0" />
+        </StackPanel>
+
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="370" />
+                <ColumnDefinition Width="12" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <Grid Grid.Column="0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <StackPanel Grid.Row="0">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="8" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <ComboBox Grid.Column="0" x:Name="StatusFilter" AutomationProperties.Name="Filtro stato"
+                                  SelectionChanged="Filter_Changed" />
+                        <ComboBox Grid.Column="2" x:Name="StatusCombo" AutomationProperties.Name="Nuovo stato rapido" />
+                    </Grid>
+                    <Grid Margin="0,8,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="8" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox Grid.Column="0" x:Name="SearchBox" MaxLength="120" AutomationProperties.Name="Cerca richieste" />
+                        <Button Grid.Column="2" Content="Cerca" Click="Refresh_Click" Padding="12,6" />
+                    </Grid>
+                    <StackPanel Orientation="Horizontal" Margin="0,8,0,8">
+                        <Button Content="Aggiorna elenco" Click="Refresh_Click" Padding="12,6" Margin="0,0,8,0" />
+                        <TextBlock x:Name="CountText" Style="{StaticResource Muted}" VerticalAlignment="Center" />
+                    </StackPanel>
+                </StackPanel>
+
+                <TextBlock Grid.Row="1" x:Name="ListError" Foreground="{StaticResource App.Error}" TextWrapping="Wrap"
+                           Visibility="Collapsed" Margin="0,0,0,6" />
+
+                <ListBox Grid.Row="2" x:Name="TicketsList" SelectionChanged="Ticket_Selected"
+                         AutomationProperties.Name="Elenco richieste amministratore">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Margin="2,5">
+                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                <TextBlock Text="{Binding Subtitle}" Style="{StaticResource Muted}" Margin="0,2,0,0" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Grid>
+
+            <Grid Grid.Column="2">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <StackPanel Grid.Row="0" Margin="0,0,0,8">
+                    <TextBlock x:Name="TicketHeaderText" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap"
+                               Text="Seleziona una richiesta dall'elenco." />
+                    <TextBlock x:Name="TicketMetaText" Style="{StaticResource Muted}" Margin="0,3,0,0" />
+                    <TextBlock x:Name="DetailError" Foreground="{StaticResource App.Error}" TextWrapping="Wrap"
+                               Margin="0,6,0,0" Visibility="Collapsed" />
+                </StackPanel>
+
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                    <ItemsControl x:Name="MessagesList">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Style="{StaticResource Card}" Margin="0,0,0,8" Padding="12">
+                                    <StackPanel>
+                                        <DockPanel>
+                                            <TextBlock Text="{Binding AuthorLine}" FontWeight="SemiBold" />
+                                            <TextBlock Text="{Binding WhenText}" Style="{StaticResource Muted}"
+                                                       HorizontalAlignment="Right" />
+                                        </DockPanel>
+                                        <TextBlock Text="{Binding Body}" TextWrapping="Wrap" Margin="0,6,0,0" />
+                                        <ItemsControl ItemsSource="{Binding Attachments}" Margin="0,6,0,0">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Button Content="{Binding FileName}" Tag="{Binding}"
+                                                            Click="OpenAdminAttachment_Click" HorizontalAlignment="Left"
+                                                            Padding="8,4" FontSize="12" Margin="0,2" />
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+
+                <StackPanel Grid.Row="2" Margin="0,8,0,0">
+                    <TextBlock x:Name="ReplyHintText" Style="{StaticResource Muted}" Margin="0,0,0,4"
+                               Text="Seleziona una richiesta per rispondere." />
+                    <TextBox x:Name="ReplyBox" Height="72" MaxLength="4000" AcceptsReturn="True" AutomationProperties.Name="Risposta amministratore"
+                             TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" IsEnabled="False" />
+                    <Grid Margin="0,8,0,0">
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
+                            <TextBlock Text="Stato:" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                            <ComboBox x:Name="TicketStatusCombo" Width="150" IsEnabled="False" Margin="0,0,8,0"
+                                      AutomationProperties.Name="Stato richiesta" />
+                            <Button x:Name="ApplyStatusButton" Content="Applica stato" Click="ApplyStatus_Click"
+                                    Padding="12,6" IsEnabled="False" />
+                        </StackPanel>
+                        <Button x:Name="ReplyButton" Content="INVIA RISPOSTA" Click="Reply_Click"
+                                HorizontalAlignment="Right" Padding="16,7" FontSize="13" IsEnabled="False" />
+                    </Grid>
+                </StackPanel>
+            </Grid>
+        </Grid>
+    </Grid>
+</Window>
