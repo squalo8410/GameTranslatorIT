@@ -146,7 +146,11 @@ public partial class SettingsWindow : Window
             _settings.CaptureRegions.Remove(deleted);
             _settings.RegionCount = _settings.CaptureRegions.Count;
         }) { Owner = this };
-        if (selector.ShowDialog() == true) _settings.UseCaptureRegions = true;
+        if (selector.ShowDialog() == true)
+        {
+            _settings.UseCaptureRegions = true;
+            SelectionSourceRadio.SetCurrentValue(System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty, true);
+        }
     }
 
     private void RemoveRegionSetting_Click(object sender, RoutedEventArgs e)

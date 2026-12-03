@@ -267,9 +267,55 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             if (Settings.UseCaptureRegions == value) return;
             Settings.UseCaptureRegions = value;
             OnPropertyChanged(nameof(UseCaptureRegions));
+            OnPropertyChanged(nameof(CaptureSource));
+            OnPropertyChanged(nameof(RegionsSummary));
             SaveAndRestartIfRunning(value
                 ? "Lettura a riquadri attivata."
                 : "Lettura a riquadri disattivata: usata l'area sottotitoli unica.");
+        }
+    }
+
+    /// <summary>
+    /// Sorgente di cattura scelta nell'interfaccia: schermo, finestra di gioco
+    /// oppure riquadri selezionati. Sono tre alternative mutuamente esclusive:
+    /// schermo e finestra usano l'area sottotitoli automatica, la selezione usa
+    /// i riquadri personalizzati sul monitor/finestra scelti come base.
+    /// </summary>
+    public CaptureSourceKind CaptureSource
+    {
+        get => Settings.UseCaptureRegions
+            ? CaptureSourceKind.Selection
+            : Settings.CaptureMode == CaptureMode.GameWindow
+                ? CaptureSourceKind.GameWindow
+                : CaptureSourceKind.Screen;
+        set
+        {
+            if (CaptureSource == value) return;
+
+            switch (value)
+            {
+                case CaptureSourceKind.Screen:
+                    Settings.UseCaptureRegions = false;
+                    Settings.CaptureMode = CaptureMode.FullScreen;
+                    SaveAndRestartIfRunning("Cattura su schermo intero attivata.");
+                    break;
+                case CaptureSourceKind.GameWindow:
+                    Settings.UseCaptureRegions = false;
+                    Settings.CaptureMode = CaptureMode.GameWindow;
+                    SaveAndRestartIfRunning("Cattura della finestra di gioco attivata.");
+                    break;
+                case CaptureSourceKind.Selection:
+                    Settings.UseCaptureRegions = true;
+                    if (Settings.CaptureMode != CaptureMode.GameWindow)
+                        Settings.CaptureMode = CaptureMode.FullScreen;
+                    SaveAndRestartIfRunning("Cattura con riquadri selezionati attivata.");
+                    break;
+            }
+
+            OnPropertyChanged(nameof(CaptureSource));
+            OnPropertyChanged(nameof(UseCaptureRegions));
+            OnPropertyChanged(nameof(RegionsSummary));
+            OnPropertyChanged(nameof(Settings));
         }
     }
 
@@ -1112,6 +1158,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         SelectedGameWindow = candidate;
         _suppressGameWindowApply = suppressed;
         OnPropertyChanged(nameof(SelectedGameWindow));
+        OnPropertyChanged(nameof(CaptureSource));
 
         _pipeline?.UpdateTargets(Monitors.ToList(), Windows.ToList());
         if (IsRunning) SaveAndRestartIfRunning($"Gioco rilevato automaticamente: {candidate.Title}.");
@@ -1645,6 +1692,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         if (Settings.CaptureMode != CaptureMode.FullScreen)
         {
             Settings.CaptureMode = CaptureMode.FullScreen;
+            OnPropertyChanged(nameof(CaptureSource));
             OnPropertyChanged(nameof(Settings));
             SaveAndRestartIfRunning("Cattura su schermo intero attivata dalla scelta del monitor.");
             return;
@@ -1662,6 +1710,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     {
         if (_suppressCaptureModeAutoSwitch || Settings.CaptureMode == CaptureMode.GameWindow) return;
         Settings.CaptureMode = CaptureMode.GameWindow;
+        OnPropertyChanged(nameof(CaptureSource));
         OnPropertyChanged(nameof(Settings));
         SaveAndRestartIfRunning("Cattura della finestra di gioco attivata dalla scelta della finestra.");
     }
@@ -2005,6 +2054,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
             Settings.UseCaptureRegions = true;
             OnPropertyChanged(nameof(UseCaptureRegions));
+            OnPropertyChanged(nameof(CaptureSource));
             OnPropertyChanged(nameof(RegionsSummary));
             SaveAndRestartIfRunning($"Riquadro '{region.Name}' selezionato: {region.Coordinates}.");
             ShowSelectedRegionPreview(region);

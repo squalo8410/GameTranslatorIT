@@ -120,8 +120,8 @@
 
                     <Expander Header="SCHERMI" Style="{StaticResource CategoryExpander}" IsExpanded="True">
                         <StackPanel>
-                            <RadioButton GroupName="CaptureMode" Content="Schermo intero / monitor selezionato"
-                                         IsChecked="{Binding Settings.CaptureMode, Converter={StaticResource EnumEqual}, ConverterParameter={x:Static models:CaptureMode.FullScreen}}" />
+                            <RadioButton GroupName="CaptureSource" Content="Schermo intero / monitor selezionato"
+                                         IsChecked="{Binding CaptureSource, Converter={StaticResource EnumEqual}, ConverterParameter={x:Static models:CaptureSourceKind.Screen}}" />
                             <TextBlock Text="Monitor" Style="{StaticResource Muted}" Margin="0,12,0,4" />
                             <TextBlock Text="{Binding MonitorSummary}" Style="{StaticResource Muted}" Margin="0,0,0,6"
                                        TextWrapping="Wrap" />
@@ -135,8 +135,8 @@
 
                     <Expander Header="GIOCO" Style="{StaticResource CategoryExpander}">
                         <StackPanel>
-                            <RadioButton GroupName="CaptureMode" Content="Finestra di gioco selezionabile"
-                                         IsChecked="{Binding Settings.CaptureMode, Converter={StaticResource EnumEqual}, ConverterParameter={x:Static models:CaptureMode.GameWindow}}" />
+                            <RadioButton GroupName="CaptureSource" Content="Finestra di gioco selezionabile"
+                                         IsChecked="{Binding CaptureSource, Converter={StaticResource EnumEqual}, ConverterParameter={x:Static models:CaptureSourceKind.GameWindow}}" />
                             <TextBlock Text="Finestra del gioco da leggere" Style="{StaticResource Muted}" Margin="0,8,0,6" />
                             <ComboBox ItemsSource="{Binding Windows}" DisplayMemberPath="Title"
                                       SelectedItem="{Binding SelectedGameWindow}"
@@ -153,8 +153,11 @@
 
                     <Expander Header="SELEZIONE" Style="{StaticResource CategoryExpander}">
                         <StackPanel>
-                            <CheckBox Content="Usa più riquadri selezionati" IsChecked="{Binding UseCaptureRegions}"
-                                      Margin="0,0,0,4" />
+                            <RadioButton GroupName="CaptureSource" Content="Solo riquadri selezionati"
+                                         IsChecked="{Binding CaptureSource, Converter={StaticResource EnumEqual}, ConverterParameter={x:Static models:CaptureSourceKind.Selection}}"
+                                         ToolTip="Legge solo le aree disegnate con Crea / modifica selezione" />
+                            <TextBlock Text="Con questa modalità l'app legge soltanto i riquadri scelti qui sotto, non tutto lo schermo o la finestra."
+                                       Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,8" />
                             <TextBlock Text="{Binding RegionsSummary}" Style="{StaticResource Muted}" Margin="0,0,0,8" />
                             <DockPanel Margin="0,0,0,8" LastChildFill="False">
                                 <TextBlock Text="Riquadri" VerticalAlignment="Center" Margin="0,0,8,0" />

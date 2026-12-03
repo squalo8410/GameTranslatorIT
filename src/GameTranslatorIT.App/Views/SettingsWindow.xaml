@@ -221,8 +221,17 @@
                 <Border Style="{StaticResource Card}" Margin="0,0,0,12">
                     <StackPanel>
                         <TextBlock Text="RIQUADRI DI LETTURA" Style="{StaticResource SubHeading}" />
-                        <CheckBox Content="Usa i riquadri selezionati invece di un'unica area"
-                                  IsChecked="{Binding UseCaptureRegions}" Margin="0,8,0,4" />
+                        <TextBlock Text="SORGENTE DI CATTURA" Style="{StaticResource Muted}" Margin="0,8,0,4" />
+                        <RadioButton GroupName="SettingsCaptureSource" Content="Schermo intero / monitor selezionato"
+                                     IsChecked="{Binding SelectedCaptureSource, Converter={StaticResource EnumEqual}, ConverterParameter={x:Static models:CaptureSourceKind.Screen}}" />
+                        <RadioButton GroupName="SettingsCaptureSource" Content="Finestra di gioco"
+                                     IsChecked="{Binding SelectedCaptureSource, Converter={StaticResource EnumEqual}, ConverterParameter={x:Static models:CaptureSourceKind.GameWindow}}" />
+                        <RadioButton x:Name="SelectionSourceRadio" GroupName="SettingsCaptureSource" Content="Solo riquadri selezionati"
+                                     IsChecked="{Binding SelectedCaptureSource, Converter={StaticResource EnumEqual}, ConverterParameter={x:Static models:CaptureSourceKind.Selection}}" />
+                        <TextBlock Style="{StaticResource Muted}" Margin="0,4,0,8" TextWrapping="Wrap">
+                            Le tre modalità sono alternative: schermo e finestra leggono l'area sottotitoli automatica,
+                            mentre “Solo riquadri” legge esclusivamente le aree definite qui sotto.
+                        </TextBlock>
                         <CheckBox Content="Abilita i tasti rapidi globali (F1–F12)"
                                   IsChecked="{Binding HotkeysEnabled}" Margin="0,0,0,8" />
 

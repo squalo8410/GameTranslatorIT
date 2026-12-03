@@ -44,6 +44,40 @@ public sealed class AppSettings
     }
 
     public CaptureMode CaptureMode { get; set; } = CaptureMode.FullScreen;
+
+    /// <summary>
+    /// Sorgente scelta nella UI: schermo, finestra di gioco o riquadri.
+    /// È calcolata da CaptureMode + UseCaptureRegions e non viene serializzata.
+    /// </summary>
+    [JsonIgnore]
+    public CaptureSourceKind SelectedCaptureSource
+    {
+        get => UseCaptureRegions
+            ? CaptureSourceKind.Selection
+            : CaptureMode == CaptureMode.GameWindow
+                ? CaptureSourceKind.GameWindow
+                : CaptureSourceKind.Screen;
+        set
+        {
+            switch (value)
+            {
+                case CaptureSourceKind.Screen:
+                    UseCaptureRegions = false;
+                    CaptureMode = CaptureMode.FullScreen;
+                    break;
+                case CaptureSourceKind.GameWindow:
+                    UseCaptureRegions = false;
+                    CaptureMode = CaptureMode.GameWindow;
+                    break;
+                case CaptureSourceKind.Selection:
+                    UseCaptureRegions = true;
+                    if (CaptureMode != CaptureMode.GameWindow)
+                        CaptureMode = CaptureMode.FullScreen;
+                    break;
+            }
+        }
+    }
+
     public int SelectedMonitorIndex { get; set; }
 
     /// <summary>Identificativi stabili della finestra di gioco. Il titolo resta solo come etichetta.</summary>
@@ -211,6 +245,7 @@ public sealed class AppSettings
         {
             if (!property.CanRead || !property.CanWrite || property.GetIndexParameters().Length > 0) continue;
             if (property.Name == nameof(CaptureRegions)) continue;
+            if (property.Name == nameof(SelectedCaptureSource)) continue;
             property.SetValue(this, property.GetValue(source));
         }
 
@@ -253,6 +288,17 @@ public enum CaptureMode
 {
     FullScreen,
     GameWindow
+}
+
+/// <summary>
+/// Scelta mostrata nella UI: schermo, finestra di gioco o riquadri selezionati.
+/// È una vista su CaptureMode + UseCaptureRegions, non un valore persistito.
+/// </summary>
+public enum CaptureSourceKind
+{
+    Screen,
+    GameWindow,
+    Selection
 }
 
 public enum OverlayPosition

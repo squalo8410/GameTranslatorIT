@@ -11,10 +11,6 @@
             <models:RegionMuteMode>Blocca</models:RegionMuteMode>
             <models:RegionMuteMode>Accoda</models:RegionMuteMode>
         </x:Array>
-        <x:Array x:Key="CaptureModes" Type="models:CaptureMode">
-            <models:CaptureMode>FullScreen</models:CaptureMode>
-            <models:CaptureMode>GameWindow</models:CaptureMode>
-        </x:Array>
     </Window.Resources>
 
     <Grid Margin="20">
@@ -55,7 +51,9 @@
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
                             <TextBlock Text="RIQUADRI DI LETTURA" Style="{StaticResource SubHeading}" />
-                            <CheckBox Content="Usa più riquadri selezionati" IsChecked="{Binding UseCaptureRegions}" />
+                            <TextBlock Style="{StaticResource Muted}" Margin="0,0,0,6" TextWrapping="Wrap">
+                                La lettura a riquadri si attiva scegliendo “Solo riquadri selezionati” come sorgente di cattura.
+                            </TextBlock>
                             <DockPanel Margin="0,6,0,6">
                                 <TextBlock Text="Numero di riquadri" VerticalAlignment="Center" Margin="0,0,10,0" />
                                 <ComboBox ItemsSource="{Binding RegionCounts}" SelectedItem="{Binding RegionCount}"
@@ -216,12 +214,13 @@
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
                             <TextBlock Text="AREA DI CATTURA" Style="{StaticResource SubHeading}" />
-                            <DockPanel Margin="0,0,0,8">
-                                <TextBlock Text="Modalità" VerticalAlignment="Center" Margin="0,0,10,0" />
-                                <ComboBox ItemsSource="{StaticResource CaptureModes}"
-                                          SelectedItem="{Binding Settings.CaptureMode}"
-                                          SelectionChanged="CaptureSetting_Changed" Width="220" HorizontalAlignment="Left" />
-                            </DockPanel>
+                            <TextBlock Text="Sorgente di cattura" Style="{StaticResource Muted}" />
+                            <RadioButton GroupName="CaptureSource" Content="Schermo intero / monitor selezionato"
+                                         IsChecked="{Binding CaptureSource, Converter={StaticResource EnumEqual}, ConverterParameter={x:Static models:CaptureSourceKind.Screen}}" Margin="0,4,0,0" />
+                            <RadioButton GroupName="CaptureSource" Content="Finestra di gioco"
+                                         IsChecked="{Binding CaptureSource, Converter={StaticResource EnumEqual}, ConverterParameter={x:Static models:CaptureSourceKind.GameWindow}}" Margin="0,4,0,0" />
+                            <RadioButton GroupName="CaptureSource" Content="Solo riquadri selezionati"
+                                         IsChecked="{Binding CaptureSource, Converter={StaticResource EnumEqual}, ConverterParameter={x:Static models:CaptureSourceKind.Selection}}" Margin="0,4,0,8" />
                             <TextBlock Text="Monitor" Style="{StaticResource Muted}" />
                             <TextBlock Text="{Binding MonitorSummary}" Style="{StaticResource Muted}" Margin="0,0,0,6"
                                        TextWrapping="Wrap" />
