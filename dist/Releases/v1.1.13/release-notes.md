@@ -11,7 +11,7 @@ Release di correzione dell'aggiornamento automatico. Impostazioni, lingue instal
 
 ## Nota importante per chi usa la 1.1.11 o la 1.1.12
 
-L'updater della 1.1.11 e della 1.1.12 contiene il difetto corretto in questa versione, quindi **non riesce a installare da solo la 1.1.13**. Per il primo passaggio è necessario usare una volta l'installer EXE `GameTranslatorIT-Setup-1.1.13.exe` (la cartella di destinazione può restare quella già scelta) oppure l'aggiornamento differenziale applicato manualmente, come descritto nella release. Dalla 1.1.13 in poi l'aggiornamento automatico dalla finestra dell'app funziona regolarmente, anche con la Chat Assistenza attiva.
+L'updater della 1.1.11 e della 1.1.12 contiene il difetto corretto in questa versione, quindi **non riesce a installare da solo la 1.1.13**. Per il primo passaggio è necessario usare una volta l'installer EXE `GameTranslatorIT-Setup-1.1.13.exe`: la cartella di destinazione può restare quella già scelta e impostazioni, lingue, selezioni, modelli e dati di assistenza restano invariati. Dalla 1.1.13 in poi l'aggiornamento automatico dalla finestra dell'app funziona regolarmente, anche con la Chat Assistenza attiva.
 
 ## Asset pubblicati
 
@@ -27,5 +27,5 @@ Gli archivi dei 100 modelli e le portable `Essenziali`/`Completo` non vengono ri
 
 - Compilazione Release con 0 avvisi e 0 errori.
 - Test mirato del blocco: servizio locale attivo nella cartella di destinazione, aggiornamento differenziale completato su tutti i file, servizio arrestato e versione aggiornata.
-- Test UI Automation della copia installata: avvio, banner amministratore e logout invariati.
+- Test della copia installata 1.1.13: avvio della finestra principale, servizio locale e motore di traduzione attivi, chiusura regolare; impostazioni e dati di assistenza invariati rispetto alla 1.1.11.
 - Test con più monitor fisici non eseguibile in questa sessione (PC di sviluppo con un solo schermo); la logica preesistente è invariata.
