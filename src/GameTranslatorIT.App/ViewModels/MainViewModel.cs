@@ -366,8 +366,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public bool IsAdmin => Admin.IsAdmin;
 
     public string AdminSessionText => Admin.IsAdmin && Admin.ExpiresAt is { } expires
-        ? $"Accesso amministratore attivo. Sessione valida fino alle {expires.ToLocalTime():HH:mm}. " +
-          "Nessun privilegio viene salvato: alla chiusura dell'app serve un nuovo accesso."
+        ? $"Sessione valida fino alle {expires.ToLocalTime():HH:mm}. " +
+          "Alla chiusura dell'app dovrai effettuare un nuovo accesso."
         : string.Empty;
 
     /// <summary>Avanzamento dell'installazione massiva dei modelli locali.</summary>
