@@ -87,6 +87,74 @@ internal static class ApplyDeltaScript
             $actual = (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash
             if ($actual -ne $Expected) { throw ('SHA256 non valido per ' + $Path) }
         }
+        function Replace-File([string]$Source, [string]$Dest, [string]$ExpectedHash) {
+            $temporary = $Dest + '.gtit-tmp'
+            for ($tentativo = 1; $tentativo -le 20; $tentativo++) {
+                try {
+                    Copy-Item -LiteralPath $Source -Destination $temporary -Force
+                    Assert-Hash $temporary $ExpectedHash
+                    try {
+                        if (Test-Path -LiteralPath $Dest) {
+                            [IO.File]::Replace($temporary, $Dest, $null)
+                        }
+                        else {
+                            Move-Item -LiteralPath $temporary -Destination $Dest -Force
+                        }
+                    }
+                    catch {
+                        # Alcuni volumi non supportano ReplaceFile: si usa lo spostamento.
+                        Move-Item -LiteralPath $temporary -Destination $Dest -Force
+                    }
+                    return
+                }
+                catch {
+                    if (Test-Path -LiteralPath $temporary) {
+                        Remove-Item -LiteralPath $temporary -Force -ErrorAction SilentlyContinue
+                    }
+                    if ($tentativo -ge 20) { throw }
+                    Start-Sleep -Milliseconds 500
+                }
+            }
+        }
+        function Remove-File([string]$Path) {
+            for ($tentativo = 1; $tentativo -le 20; $tentativo++) {
+                try { Remove-Item -LiteralPath $Path -Force; return }
+                catch {
+                    if ($tentativo -ge 20) { throw }
+                    Start-Sleep -Milliseconds 500
+                }
+            }
+        }
+        function Get-ProcessiInstallazione {
+            $found = @()
+            foreach ($processo in Get-Process -ErrorAction SilentlyContinue) {
+                try {
+                    $percorso = $processo.Path
+                    if (-not [string]::IsNullOrWhiteSpace($percorso) -and
+                        $percorso.StartsWith($TargetDir + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) {
+                        $found += $processo
+                    }
+                }
+                catch { }
+            }
+            return $found
+        }
+        function Stop-ProcessiInstallazione {
+            $processi = @(Get-ProcessiInstallazione)
+            if ($processi.Count -eq 0) { return }
+            Write-Log ('Arresto dei processi dell''installazione: ' + (($processi | ForEach-Object { $_.Id }) -join ', '))
+            foreach ($processo in $processi) {
+                try { Stop-Process -Id $processo.Id -Force -ErrorAction SilentlyContinue } catch { }
+            }
+            for ($i = 0; $i -lt 40; $i++) {
+                Start-Sleep -Milliseconds 250
+                if (@(Get-ProcessiInstallazione).Count -eq 0) { return }
+            }
+            $processi = @(Get-ProcessiInstallazione)
+            if ($processi.Count -gt 0) {
+                throw ('Processi dell''installazione ancora attivi: ' + (($processi | ForEach-Object { $_.Id }) -join ', '))
+            }
+        }
         function Restore-Previous {
             for ($i = $applied.Count - 1; $i -ge 0; $i--) {
                 $entry = $applied[$i]
@@ -120,6 +188,10 @@ internal static class ApplyDeltaScript
                 }
             }
 
+            # Il servizio assistenza gira come processo figlio dello stesso eseguibile
+            # (--server) e mantiene caricati i DLL: senza arrestarlo la sostituzione fallisce.
+            Stop-ProcessiInstallazione
+
             Write-Journal 'in-progress'
             New-Item -ItemType Directory -Force -Path $backup | Out-Null
 
@@ -133,7 +205,7 @@ internal static class ApplyDeltaScript
                     if (-not (Test-Path -LiteralPath $dest)) { continue }
                     Assert-Hash $dest $entry.sha256
                     Copy-Item -LiteralPath $dest -Destination $saved -Force
-                    Remove-Item -LiteralPath $dest -Force
+                    Remove-File $dest
                     $applied.Add(@{ path = $entry.path; action = 'delete' })
                     Write-Log ('Rimosso: ' + $entry.path)
                     continue
@@ -150,10 +222,7 @@ internal static class ApplyDeltaScript
                 $destParent = Split-Path -Parent $dest
                 if (-not (Test-Path -LiteralPath $destParent)) { New-Item -ItemType Directory -Force -Path $destParent | Out-Null }
 
-                $temporary = $dest + '.gtit-tmp'
-                Copy-Item -LiteralPath $source -Destination $temporary -Force
-                Assert-Hash $temporary $entry.sha256
-                Move-Item -LiteralPath $temporary -Destination $dest -Force
+                Replace-File $source $dest $entry.sha256
                 $applied.Add(@{ path = $entry.path; action = 'replace' })
                 Write-Log ('Sostituito: ' + $entry.path)
             }

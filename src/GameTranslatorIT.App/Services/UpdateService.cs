@@ -407,6 +407,36 @@ public sealed class UpdateService
                 $line = '[{0}] {1}' -f (Get-Date -Format 'HH:mm:ss'), $Message
                 Add-Content -LiteralPath $LogPath -Value $line -Encoding UTF8
             }
+            function Get-ProcessiInstallazione {
+                $found = @()
+                foreach ($processo in Get-Process -ErrorAction SilentlyContinue) {
+                    try {
+                        $percorso = $processo.Path
+                        if (-not [string]::IsNullOrWhiteSpace($percorso) -and
+                            $percorso.StartsWith($TargetDir + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) {
+                            $found += $processo
+                        }
+                    }
+                    catch { }
+                }
+                return $found
+            }
+            function Stop-ProcessiInstallazione {
+                $processi = @(Get-ProcessiInstallazione)
+                if ($processi.Count -eq 0) { return }
+                Write-Log ('Arresto dei processi dell''installazione: ' + (($processi | ForEach-Object { $_.Id }) -join ', '))
+                foreach ($processo in $processi) {
+                    try { Stop-Process -Id $processo.Id -Force -ErrorAction SilentlyContinue } catch { }
+                }
+                for ($i = 0; $i -lt 40; $i++) {
+                    Start-Sleep -Milliseconds 250
+                    if (@(Get-ProcessiInstallazione).Count -eq 0) { return }
+                }
+                $processi = @(Get-ProcessiInstallazione)
+                if ($processi.Count -gt 0) {
+                    throw ('Processi dell''installazione ancora attivi: ' + (($processi | ForEach-Object { $_.Id }) -join ', '))
+                }
+            }
 
             try {
                 $TargetDir = $TargetDir -replace '[\\/]+$', ''
@@ -422,6 +452,9 @@ public sealed class UpdateService
                     }
                     Write-Log 'Applicazione chiusa, procedo con la sostituzione dei file.'
                 }
+
+                # Anche il servizio assistenza (--server) usa gli stessi file: va arrestato.
+                Stop-ProcessiInstallazione
 
                 $actualHash = (Get-FileHash -LiteralPath $Asset -Algorithm SHA256).Hash
                 if (-not [string]::IsNullOrWhiteSpace($ExpectedHash) -and $actualHash -ne $ExpectedHash) {

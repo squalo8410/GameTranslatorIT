@@ -2,7 +2,7 @@
 
 Software desktop Windows che rileva i sottotitoli dei videogiochi in 58 lingue, li traduce in qualsiasi altra lingua supportata in tempo reale e mostra il risultato in un overlay trasparente sopra il gioco.
 
-**Stato:** FASE 1–10 completate. EXE classico, MSIX firmato, copia portable (anche con tutti i 100 modelli inclusi), aggiornamenti automatici e differenziali via GitHub Releases, installazione bulk delle lingue, eliminazione delle selezioni e supporto completo alle lingue richieste. Versione sorgente e ultima release pubblica: **1.1.12** (`v1.1.12`). Dalla 1.1.11 l'app include **Chat Assistenza** e **Accesso Admin**: un unico programma con modalità utente normale e modalità amministratore, senza login per l'utente normale e senza un secondo eseguibile. L'installer EXE e la portable includono il runtime LibreTranslate con Python, quindi non serve installare Python. Log persistenti e console errori sono disponibili dall'app; se il motore locale manca dopo un aggiornamento differenziale, l'app può ripararlo da solo o con il pulsante **Ripara motore locale**. Ogni frase viene letta una sola volta e può essere riascoltata con l'apposito pulsante; il pannello **SCHERMI** indica quanti monitor sono rilevati e quale monitor è selezionato. I volumi reali di casse e microfono sono disponibili nel pannello di controllo, nel controllo rapido e nelle impostazioni, mentre il pannello **DISPOSITIVI IN USCITA** resta essenziale.
+**Stato:** FASE 1–10 completate. EXE classico, MSIX firmato, copia portable (anche con tutti i 100 modelli inclusi), aggiornamenti automatici e differenziali via GitHub Releases, installazione bulk delle lingue, eliminazione delle selezioni e supporto completo alle lingue richieste. Versione sorgente e ultima release pubblica: **1.1.13** (`v1.1.13`). Dalla 1.1.11 l'app include **Chat Assistenza** e **Accesso Admin**: un unico programma con modalità utente normale e modalità amministratore, senza login per l'utente normale e senza un secondo eseguibile. L'installer EXE e la portable includono il runtime LibreTranslate con Python, quindi non serve installare Python. Log persistenti e console errori sono disponibili dall'app; se il motore locale manca dopo un aggiornamento differenziale, l'app può ripararlo da solo o con il pulsante **Ripara motore locale**. Ogni frase viene letta una sola volta e può essere riascoltata con l'apposito pulsante; il pannello **SCHERMI** indica quanti monitor sono rilevati e quale monitor è selezionato. I volumi reali di casse e microfono sono disponibili nel pannello di controllo, nel controllo rapido e nelle impostazioni, mentre il pannello **DISPOSITIVI IN USCITA** resta essenziale.
 
 ---
 
@@ -86,7 +86,7 @@ Tutti gli output sono in `dist\installer\`.
 
 ### EXE classico — scegli tu la cartella
 
-`GameTranslatorIT-Setup-1.1.12.exe` (interfaccia solo in italiano). L'installer include il runtime LibreTranslate con Python: non serve installare Python né altri prerequisiti di sviluppo.
+`GameTranslatorIT-Setup-1.1.13.exe` (interfaccia solo in italiano). L'installer include il runtime LibreTranslate con Python: non serve installare Python né altri prerequisiti di sviluppo.
 Durante l'installazione compare la pagina **Cartella di destinazione**: puoi scegliere qualsiasi cartella. Il predefinito è `%LOCALAPPDATA%\Programs\GameTranslatorIT`, scrivibile senza diritti di amministratore.
 Al termine avvia l'app e premi **INSTALLA TUTTE LE LINGUE** per scaricare i modelli Argos mancanti.
 
@@ -115,9 +115,9 @@ dotnet restore installer\MSIX\MsixTools.csproj
 
 ### Copia portable — scegli tu la cartella
 
-- `GameTranslatorIT-Portable-1.1.12.zip`: cartella `GameTranslatorIT` con app, runtime LibreTranslate autonomo (Python incluso) e launcher. Nessuna installazione, nessun registro modificato. Se accanto alla cartella estrai anche gli archivi `GameTranslatorIT-Models-1.0.9.part*.zip`, l'app li verifica (SHA256) e li estrae automaticamente in `Models\argos-translate\packages` al primo avvio; altrimenti usa i modelli installati nel profilo utente.
-- `GameTranslatorIT-Portable-Essenziali-1.1.12.zip`: **non pubblicata nella release CI 1.1.12**, perché la build salta i modelli da ~10 GB. Resta disponibile `GameTranslatorIT-Portable-Essenziali-1.1.12.zip`; per generarla in locale esegui `BuildRelease.ps1 -Version 1.1.12` senza `-SkipModelAssets`.
-- `GameTranslatorIT-Portable-Completo-1.1.12.zip`: portable con **tutti i 100 modelli** (~10 GB). Viene generata solo in locale e non è pubblicata su GitHub perché supera il limite di 2 GB per asset.
+- `GameTranslatorIT-Portable-1.1.13.zip`: cartella `GameTranslatorIT` con app, runtime LibreTranslate autonomo (Python incluso) e launcher. Nessuna installazione, nessun registro modificato. Se accanto alla cartella estrai anche gli archivi `GameTranslatorIT-Models-1.0.9.part*.zip`, l'app li verifica (SHA256) e li estrae automaticamente in `Models\argos-translate\packages` al primo avvio; altrimenti usa i modelli installati nel profilo utente.
+- `GameTranslatorIT-Portable-Essenziali-1.1.13.zip`: **non pubblicata nella release CI 1.1.13**, perché la build salta i modelli da ~10 GB. Resta disponibile `GameTranslatorIT-Portable-Essenziali-1.1.13.zip`; per generarla in locale esegui `BuildRelease.ps1 -Version 1.1.13` senza `-SkipModelAssets`.
+- `GameTranslatorIT-Portable-Completo-1.1.13.zip`: portable con **tutti i 100 modelli** (~10 GB). Viene generata solo in locale e non è pubblicata su GitHub perché supera il limite di 2 GB per asset.
 
 `installer\Portable\CopiaPortable.cmd` fa la stessa cosa con una finestra di selezione cartella.
 
@@ -147,7 +147,7 @@ GET https://api.github.com/repos/squalo8410/GameTranslatorIT/releases/latest
 - L'asset viene scelto in questo ordine: **installer EXE → ZIP portable → MSIX**.
 - Per ogni asset la release deve contenere il file `.sha256` corrispondente. L'app scarica in una cartella temporanea, verifica dimensione e SHA256, e **non avvia nulla se il checksum non torna**. Se è impostata `GITUPDATER_CERT_THUMBPRINT`, verifica anche la firma Authenticode dell'EXE.
 - Per l'EXE viene avviato l'installer con `/VERYSILENT /NORESTART /CLOSEAPPLICATIONS /DIR="<cartella corrente>"`: la cartella scelta dall'utente non cambia. Per lo ZIP la cartella viene sostituita con backup e rollback in caso di errore. Per l'MSIX viene usato `Add-AppxPackage -ForceUpdateFromAnyVersion` (serve pacchetto firmato ed elevazione).
-- Prima dell'installazione l'app chiude pipeline, overlay, hotkey e TTS; uno script esterno attende la chiusura, applica l'aggiornamento e riavvia l'app.
+- Prima dell'installazione l'app chiude pipeline, overlay, hotkey e TTS; uno script esterno attende la chiusura, arresta anche il servizio locale di assistenza (`--server`) che tiene bloccati i DLL, applica l'aggiornamento e riavvia l'app.
 - `settings.json` e i modelli LibreTranslate sono in `%APPDATA%` / `%LOCALAPPDATA%`: non vengono toccati né dalla disinstallazione né dall'aggiornamento.
 - La finestra **Aggiornamento disponibile** mostra note, avanzamento e pulsanti **Ignora questa versione**, **Apri pagina release**, **Chiudi**, **Scarica e installa**.
 - In **Impostazioni → AGGIORNAMENTI** si può disattivare il controllo all'avvio e scegliere l'intervallo (1–168 ore; predefinito 6).
@@ -305,6 +305,7 @@ L'app resta un unico programma: l'utente normale non deve creare account né eff
 - Persistenza: test isolato su `JsonSettingsService` con `settings.json` portable, file in sola lettura, ID duplicati corretti, **eliminazione reale persistita dopo riavvio** e file corrotto segnalato senza sovrascrittura.
 - Assistenza e admin (1.1.11): test del servizio locale su password errata con messaggio esatto, login corretto, validazione sessione, rifiuto 401 senza token, creazione/lettura richiesta, risposta amministratore, replica utente, allegati, cambio stato, logout e rifiuto del token revocato. Test UI Automation completo su login, dashboard, risposta, cambio stato, visibilità della risposta per l'utente, richiesta chiusa e logout.
 - Correzione testo banner amministratore (1.1.12): test UI Automation su login, verifica del nuovo testo senza ripetizioni, logout e ritorno alla modalità normale.
+- Correzione aggiornamento automatico (1.1.13): test mirato con servizio locale `--server` attivo nella cartella di destinazione; l'updater arresta il servizio e sostituisce correttamente tutti i file bloccati, confermando `version.json` e il journal `committed`.
 - Verifiche già eseguite nelle fasi precedenti: rilevamento 58 lingue, 50 modelli locali presenti in `/languages`, 8 lingue online tradotte una per una, cambio lingua a caldo, end-to-end `1.0.8 → 1.0.9` con profilo pulito.
 
 ### Verifiche NON eseguite
