@@ -86,7 +86,7 @@ Tutti gli output sono in `dist\installer\`.
 
 ### EXE classico — scegli tu la cartella
 
-`GameTranslatorIT-Setup-1.1.13.exe` (interfaccia solo in italiano). L'installer include il runtime LibreTranslate con Python: non serve installare Python né altri prerequisiti di sviluppo.
+`GameTranslatorIT-Setup-1.1.14.exe` (interfaccia solo in italiano). L'installer include il runtime LibreTranslate con Python: non serve installare Python né altri prerequisiti di sviluppo.
 Durante l'installazione compare la pagina **Cartella di destinazione**: puoi scegliere qualsiasi cartella. Il predefinito è `%LOCALAPPDATA%\Programs\GameTranslatorIT`, scrivibile senza diritti di amministratore.
 Al termine avvia l'app e premi **INSTALLA TUTTE LE LINGUE** per scaricare i modelli Argos mancanti.
 
@@ -115,9 +115,9 @@ dotnet restore installer\MSIX\MsixTools.csproj
 
 ### Copia portable — scegli tu la cartella
 
-- `GameTranslatorIT-Portable-1.1.13.zip`: cartella `GameTranslatorIT` con app, runtime LibreTranslate autonomo (Python incluso) e launcher. Nessuna installazione, nessun registro modificato. Se accanto alla cartella estrai anche gli archivi `GameTranslatorIT-Models-1.0.9.part*.zip`, l'app li verifica (SHA256) e li estrae automaticamente in `Models\argos-translate\packages` al primo avvio; altrimenti usa i modelli installati nel profilo utente.
-- `GameTranslatorIT-Portable-Essenziali-1.1.13.zip`: **non pubblicata nella release CI 1.1.13**, perché la build salta i modelli da ~10 GB. Resta disponibile `GameTranslatorIT-Portable-Essenziali-1.1.13.zip`; per generarla in locale esegui `BuildRelease.ps1 -Version 1.1.13` senza `-SkipModelAssets`.
-- `GameTranslatorIT-Portable-Completo-1.1.13.zip`: portable con **tutti i 100 modelli** (~10 GB). Viene generata solo in locale e non è pubblicata su GitHub perché supera il limite di 2 GB per asset.
+- `GameTranslatorIT-Portable-1.1.14.zip`: cartella `GameTranslatorIT` con app, runtime LibreTranslate autonomo (Python incluso) e launcher. Nessuna installazione, nessun registro modificato. Se accanto alla cartella estrai anche gli archivi `GameTranslatorIT-Models-1.0.9.part*.zip`, l'app li verifica (SHA256) e li estrae automaticamente in `Models\argos-translate\packages` al primo avvio; altrimenti usa i modelli installati nel profilo utente.
+- `GameTranslatorIT-Portable-Essenziali-1.1.14.zip`: **non pubblicata nella release CI 1.1.13**, perché la build salta i modelli da ~10 GB. Resta disponibile `GameTranslatorIT-Portable-Essenziali-1.1.14.zip`; per generarla in locale esegui `BuildRelease.ps1 -Version 1.1.13` senza `-SkipModelAssets`.
+- `GameTranslatorIT-Portable-Completo-1.1.14.zip`: portable con **tutti i 100 modelli** (~10 GB). Viene generata solo in locale e non è pubblicata su GitHub perché supera il limite di 2 GB per asset.
 
 `installer\Portable\CopiaPortable.cmd` fa la stessa cosa con una finestra di selezione cartella.
 
