@@ -54,14 +54,19 @@ public partial class AdminTicketsWindow : Window
             TicketsList.ItemsSource = rows;
             CountText.Text = rows.Count == 1 ? "1 richiesta" : $"{rows.Count} richieste";
 
+            var hasRows = rows.Count > 0;
+            TicketsList.Visibility = hasRows ? Visibility.Visible : Visibility.Collapsed;
+            EmptyListPanel.Visibility = hasRows ? Visibility.Collapsed : Visibility.Visible;
+
             if (selectId is { } id)
             {
                 var match = rows.FirstOrDefault(r => r.Id == id);
                 if (match is not null) TicketsList.SelectedItem = match;
+                else ClearDetail(!hasRows);
             }
-            else if (rows.Count == 0)
+            else if (!hasRows)
             {
-                ClearDetail();
+                ClearDetail(true);
             }
         }
         catch (BackendException ex)
@@ -168,17 +173,21 @@ public partial class AdminTicketsWindow : Window
         }
     }
 
-    private void ClearDetail()
+    private void ClearDetail(bool emptyList = false)
     {
         _detail = null;
-        TicketHeaderText.Text = "Seleziona una richiesta dall'elenco.";
+        TicketHeaderText.Text = emptyList
+            ? "Nessuna richiesta presente."
+            : "Seleziona una richiesta dall'elenco.";
         TicketMetaText.Text = string.Empty;
         MessagesList.ItemsSource = null;
         ReplyBox.IsEnabled = false;
         ReplyButton.IsEnabled = false;
         TicketStatusCombo.IsEnabled = false;
         ApplyStatusButton.IsEnabled = false;
-        ReplyHintText.Text = "Seleziona una richiesta per rispondere.";
+        ReplyHintText.Text = emptyList
+            ? "Le nuove richieste compariranno qui dopo un aggiornamento dell'elenco."
+            : "Seleziona una richiesta per rispondere.";
     }
 
     private void SetBusy(bool busy)

@@ -33,16 +33,11 @@
                 </Grid.RowDefinitions>
 
                 <StackPanel Grid.Row="0">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="8" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <ComboBox Grid.Column="0" x:Name="StatusFilter" AutomationProperties.Name="Filtro stato"
+                    <StackPanel>
+                        <TextBlock Text="Filtro stato" Style="{StaticResource Muted}" Margin="0,0,0,4" />
+                        <ComboBox x:Name="StatusFilter" AutomationProperties.Name="Filtro stato"
                                   SelectionChanged="Filter_Changed" />
-                        <ComboBox Grid.Column="2" x:Name="StatusCombo" AutomationProperties.Name="Nuovo stato rapido" />
-                    </Grid>
+                    </StackPanel>
                     <Grid Margin="0,8,0,0">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
@@ -61,17 +56,27 @@
                 <TextBlock Grid.Row="1" x:Name="ListError" Foreground="{StaticResource App.Error}" TextWrapping="Wrap"
                            Visibility="Collapsed" Margin="0,0,0,6" />
 
-                <ListBox Grid.Row="2" x:Name="TicketsList" SelectionChanged="Ticket_Selected"
-                         AutomationProperties.Name="Elenco richieste amministratore">
-                    <ListBox.ItemTemplate>
-                        <DataTemplate>
-                            <StackPanel Margin="2,5">
-                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
-                                <TextBlock Text="{Binding Subtitle}" Style="{StaticResource Muted}" Margin="0,2,0,0" />
-                            </StackPanel>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
+                <Grid Grid.Row="2">
+                    <ListBox x:Name="TicketsList" SelectionChanged="Ticket_Selected"
+                             AutomationProperties.Name="Elenco richieste amministratore">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="2,5">
+                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding Subtitle}" Style="{StaticResource Muted}" Margin="0,2,0,0" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <Border x:Name="EmptyListPanel" Visibility="Collapsed"
+                            Style="{StaticResource Card}" Padding="14" VerticalAlignment="Top">
+                        <StackPanel>
+                            <TextBlock Text="Nessuna richiesta presente" FontWeight="SemiBold" TextWrapping="Wrap" />
+                            <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,6,0,0"
+                                       Text="Le richieste inviate dalla Chat Assistenza compariranno qui. Premi «Aggiorna elenco» per ricaricare." />
+                        </StackPanel>
+                    </Border>
+                </Grid>
             </Grid>
 
             <Grid Grid.Column="2">

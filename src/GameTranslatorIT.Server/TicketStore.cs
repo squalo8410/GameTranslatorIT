@@ -19,6 +19,7 @@ public sealed class TicketStore
     private const string CodeAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
     private readonly string _path;
+    private readonly string _backupPath;
     private readonly string _attachmentsDirectory;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private List<TicketRecord> _tickets = new();
@@ -28,6 +29,7 @@ public sealed class TicketStore
     public TicketStore(ServerOptions options)
     {
         _path = options.TicketsPath;
+        _backupPath = _path + ".bak";
         _attachmentsDirectory = options.AttachmentsDirectory;
         Directory.CreateDirectory(_attachmentsDirectory);
         Load();
@@ -372,10 +374,17 @@ public sealed class TicketStore
 
     private void Load()
     {
-        if (!File.Exists(_path)) return;
+        var source = _path;
+        if (!File.Exists(source))
+        {
+            if (!File.Exists(_backupPath)) return;
+            source = _backupPath;
+            ServerLog.Write("WARN", "Archivio assistenza principale assente; ripristino dalla copia di sicurezza.");
+        }
+
         try
         {
-            var file = ApiJson.Deserialize<TicketFile>(File.ReadAllText(_path, Encoding.UTF8));
+            var file = ApiJson.Deserialize<TicketFile>(File.ReadAllText(source, Encoding.UTF8));
             if (file?.Tickets is null) return;
             _tickets = file.Tickets;
             foreach (var ticket in _tickets)
@@ -386,20 +395,36 @@ public sealed class TicketStore
             }
             _nextTicketId = _tickets.Count == 0 ? 1 : _tickets.Max(t => t.Id) + 1;
             _nextMessageId = _tickets.SelectMany(t => t.Messages).Select(m => m.Id).DefaultIfEmpty(0).Max() + 1;
+
+            if (!string.Equals(source, _path, StringComparison.OrdinalIgnoreCase))
+            {
+                Save();
+                ServerLog.Write("INFO", "Archivio assistenza ripristinato dalla copia di sicurezza.");
+            }
         }
         catch (Exception ex)
         {
-            var backup = _path + ".corrupt-" + DateTime.Now.ToString("yyyyMMdd-HHmmss");
-            try { File.Move(_path, backup, true); } catch { /* Conservazione facoltativa. */ }
+            var corrupt = _path + ".corrupt-" + DateTime.Now.ToString("yyyyMMdd-HHmmss");
+            try { File.Move(source, corrupt, true); } catch { /* Conservazione facoltativa. */ }
             _tickets = new List<TicketRecord>();
-            ServerLog.Write("WARN", $"Archivio assistenza non leggibile ({ex.Message}); copia conservata in {backup}.");
+            ServerLog.Write("WARN", $"Archivio assistenza non leggibile ({ex.Message}); copia conservata in {corrupt}.");
         }
     }
 
     private void Save()
     {
-        var file = new TicketFile { Tickets = _tickets };
-        AdminCredentialStore.WriteAtomic(_path, ApiJson.Serialize(file));
+        var content = ApiJson.Serialize(new TicketFile { Tickets = _tickets });
+        try
+        {
+            var previous = File.Exists(_path) ? File.ReadAllText(_path, Encoding.UTF8) : content;
+            AdminCredentialStore.WriteAtomic(_backupPath, previous);
+        }
+        catch (Exception ex)
+        {
+            ServerLog.Write("WARN", $"Copia di sicurezza dell'archivio assistenza non aggiornata: {ex.Message}.");
+        }
+
+        AdminCredentialStore.WriteAtomic(_path, content);
     }
 
     private sealed class TicketFile
