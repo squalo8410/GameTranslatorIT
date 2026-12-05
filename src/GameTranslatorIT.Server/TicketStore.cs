@@ -281,6 +281,285 @@ public sealed class TicketStore
         }
     }
 
+    /// <summary>
+    /// Esporta una richiesta (con allegati) in un pacchetto scambiabile su file.
+    /// L'utente normale può esportare solo una propria richiesta.
+    /// </summary>
+    public async Task<TicketPackage?> ExportAsync(int id, string? userName, string? code, bool admin)
+    {
+        await _gate.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            var ticket = _tickets.FirstOrDefault(t => t.Id == id);
+            if (ticket is null) return null;
+            if (!admin && !MatchesUser(ticket, userName ?? string.Empty, code ?? string.Empty)) return null;
+
+            var package = new TicketPackage
+            {
+                FormatVersion = 1,
+                ExportedAt = DateTimeOffset.UtcNow,
+                Code = ticket.Code,
+                UserName = ticket.UserName,
+                Email = ticket.Email,
+                Category = ticket.Category,
+                Subject = ticket.Subject,
+                Status = ticket.Status,
+                CreatedAt = ticket.CreatedAt,
+                UpdatedAt = ticket.UpdatedAt
+            };
+
+            foreach (var message in ticket.Messages.OrderBy(m => m.Id))
+            {
+                var packaged = new TicketPackageMessage
+                {
+                    Author = message.Author,
+                    IsAdmin = message.IsAdmin,
+                    Body = message.Body,
+                    CreatedAt = message.CreatedAt
+                };
+
+                foreach (var attachment in message.Attachments)
+                {
+                    var fullPath = Path.Combine(_attachmentsDirectory, ticket.Id.ToString(), attachment.StoredName);
+                    if (!File.Exists(fullPath)) continue;
+                    var content = await File.ReadAllBytesAsync(fullPath).ConfigureAwait(false);
+                    packaged.Attachments.Add(new TicketPackageAttachment
+                    {
+                        FileName = attachment.FileName,
+                        Size = content.LongLength,
+                        ContentBase64 = Convert.ToBase64String(content)
+                    });
+                }
+
+                package.Messages.Add(packaged);
+            }
+
+            return package;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    /// <summary>
+    /// Importa una richiesta esportata da un altro PC. I messaggi già presenti
+    /// vengono riconosciuti da data, autore e testo e non duplicati. L'utente
+    /// normale può importare solo nella propria richiesta, che deve già esistere
+    /// su questo servizio.
+    /// </summary>
+    public async Task<(TicketDetail? Detail, bool Created, int AddedMessages, string Error)> ImportAsync(
+        TicketPackage package, bool admin, string? userName, string? code)
+    {
+        await _gate.WaitAsync().ConfigureAwait(false);
+        var writtenFiles = new List<string>();
+        try
+        {
+            if (package is null)
+                return (null, false, 0, "File della richiesta non valido.");
+            if (package.FormatVersion != 1)
+                return (null, false, 0, "Versione del file della richiesta non supportata.");
+
+            var packageCode = (package.Code ?? string.Empty).Trim();
+            if (packageCode.Length < 5 || packageCode.Length > 40)
+                return (null, false, 0, "Il file non contiene un codice richiesta valido.");
+
+            var messages = package.Messages ?? new List<TicketPackageMessage>();
+            if (messages.Count == 0)
+                return (null, false, 0, "Il file non contiene messaggi.");
+
+            var existing = _tickets.FirstOrDefault(t =>
+                string.Equals(t.Code, packageCode, StringComparison.OrdinalIgnoreCase));
+
+            if (existing is null)
+            {
+                if (!admin)
+                    return (null, false, 0,
+                        "Richiesta non trovata su questo PC. Importa il file dal PC dove è stata creata.");
+
+                var userNameValue = (package.UserName ?? string.Empty).Trim();
+                if (userNameValue.Length < 2 || userNameValue.Length > 40)
+                    return (null, false, 0, "Il file non contiene un nome utente valido.");
+                var subject = (package.Subject ?? string.Empty).Trim();
+                if (subject.Length < 3 || subject.Length > 120)
+                    return (null, false, 0, "Il file non contiene un oggetto valido.");
+                if (messages.Count > 500)
+                    return (null, false, 0, "Il file contiene troppi messaggi.");
+
+                var now = DateTimeOffset.UtcNow;
+                var ticket = new TicketRecord
+                {
+                    Id = _nextTicketId,
+                    Code = packageCode,
+                    UserName = userNameValue,
+                    Email = (package.Email ?? string.Empty).Trim(),
+                    Category = TicketCategories.IsValid(package.Category) ? NormalizeCategory(package.Category) : TicketCategories.All[^1],
+                    Subject = subject,
+                    Status = NormalizeStatus(package.Status),
+                    CreatedAt = package.CreatedAt == default ? now : package.CreatedAt,
+                    UpdatedAt = package.UpdatedAt == default ? now : package.UpdatedAt
+                };
+
+                foreach (var message in messages)
+                {
+                    var built = await BuildImportedMessageAsync(ticket.Id, message).ConfigureAwait(false);
+                    if (built.Error.Length > 0)
+                    {
+                        DeleteFiles(writtenFiles);
+                        return (null, false, 0, built.Error);
+                    }
+                    ticket.Messages.Add(built.Record!);
+                    writtenFiles.AddRange(built.Files);
+                }
+
+                _tickets.Add(ticket);
+                _nextTicketId++;
+                Save();
+                ServerLog.Write("INFO", $"Richiesta {ticket.Code} importata da file ({messages.Count} messaggi).");
+                return (ToDetail(ticket), true, messages.Count, string.Empty);
+            }
+
+            if (!admin && !MatchesUser(existing, userName ?? string.Empty, code ?? string.Empty))
+                return (null, false, 0, "Richiesta non trovata: nome utente o codice non corretti.");
+
+            if (!admin &&
+                !string.Equals((package.UserName ?? string.Empty).Trim(), existing.UserName,
+                    StringComparison.OrdinalIgnoreCase))
+                return (null, false, 0, "Il file appartiene a un'altra richiesta.");
+
+            var added = 0;
+            foreach (var message in messages)
+            {
+                if (IsDuplicateMessage(existing, message)) continue;
+
+                var built = await BuildImportedMessageAsync(existing.Id, message).ConfigureAwait(false);
+                if (built.Error.Length > 0)
+                {
+                    DeleteFiles(writtenFiles);
+                    return (null, false, 0, built.Error);
+                }
+                existing.Messages.Add(built.Record!);
+                writtenFiles.AddRange(built.Files);
+                added++;
+            }
+
+            var statusChanged = false;
+            if (TicketStatuses.IsValid(package.Status) &&
+                package.UpdatedAt >= existing.UpdatedAt &&
+                !string.Equals(existing.Status, package.Status, StringComparison.OrdinalIgnoreCase))
+            {
+                existing.Status = NormalizeStatus(package.Status);
+                statusChanged = true;
+            }
+
+            if (added == 0 && !statusChanged)
+                return (ToDetail(existing), false, 0, string.Empty);
+
+            existing.UpdatedAt = added > 0 ? DateTimeOffset.UtcNow : existing.UpdatedAt;
+            Save();
+            ServerLog.Write("INFO",
+                $"Importati {added} messaggi nella richiesta {existing.Code}.");
+            return (ToDetail(existing), false, added, string.Empty);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    private async Task<(MessageRecord? Record, List<string> Files, string Error)> BuildImportedMessageAsync(
+        int ticketId, TicketPackageMessage source)
+    {
+        var files = new List<string>();
+        var body = (source.Body ?? string.Empty).Trim();
+        if (body.Length < 2 || body.Length > 4000)
+            return (null, files, "Un messaggio importato non è valido (da 2 a 4000 caratteri).");
+
+        var uploads = source.Attachments ?? new List<TicketPackageAttachment>();
+        if (uploads.Count > ServerOptions.MaxAttachmentsPerMessage)
+            return (null, files, "Un messaggio importato contiene troppi allegati.");
+
+        var record = new MessageRecord
+        {
+            Id = _nextMessageId++,
+            Author = string.IsNullOrWhiteSpace(source.Author)
+                ? (source.IsAdmin ? "Assistenza GameTranslator IT" : "Utente")
+                : source.Author.Trim(),
+            IsAdmin = source.IsAdmin,
+            Body = body,
+            CreatedAt = source.CreatedAt == default ? DateTimeOffset.UtcNow : source.CreatedAt
+        };
+
+        var folder = Path.Combine(_attachmentsDirectory, ticketId.ToString());
+        foreach (var upload in uploads)
+        {
+            if (string.IsNullOrWhiteSpace(upload.ContentBase64)) continue;
+            byte[] content;
+            try
+            {
+                content = Convert.FromBase64String(upload.ContentBase64);
+            }
+            catch (FormatException)
+            {
+                DeleteFiles(files);
+                return (null, new List<string>(), "Un allegato importato non è valido.");
+            }
+
+            if (content.Length == 0) continue;
+            if (content.Length > ServerOptions.MaxAttachmentBytes)
+            {
+                DeleteFiles(files);
+                return (null, new List<string>(), "Un allegato importato supera il limite di 4 MB.");
+            }
+
+            var safeName = SanitizeFileName(upload.FileName);
+            var attachmentId = Convert.ToHexString(RandomNumberGenerator.GetBytes(6)).ToLowerInvariant();
+            var stored = attachmentId + "_" + safeName;
+            Directory.CreateDirectory(folder);
+            var fullPath = Path.Combine(folder, stored);
+            await File.WriteAllBytesAsync(fullPath, content).ConfigureAwait(false);
+            files.Add(fullPath);
+            record.Attachments.Add(new AttachmentRecord
+            {
+                Id = attachmentId,
+                FileName = safeName,
+                StoredName = stored,
+                Size = content.LongLength
+            });
+        }
+
+        return (record, files, string.Empty);
+    }
+
+    private static bool IsDuplicateMessage(TicketRecord ticket, TicketPackageMessage candidate)
+    {
+        var body = (candidate.Body ?? string.Empty).Trim();
+        var createdAt = candidate.CreatedAt.ToUniversalTime().Ticks;
+        return ticket.Messages.Any(m =>
+            m.CreatedAt.ToUniversalTime().Ticks == createdAt &&
+            m.IsAdmin == candidate.IsAdmin &&
+            string.Equals(m.Body, body, StringComparison.Ordinal));
+    }
+
+    private static string NormalizeStatus(string? status) =>
+        TicketStatuses.IsValid(status)
+            ? TicketStatuses.All.First(s => string.Equals(s, status, StringComparison.OrdinalIgnoreCase))
+            : TicketStatuses.Open;
+
+    private static string NormalizeCategory(string? category) =>
+        TicketCategories.IsValid(category)
+            ? TicketCategories.All.First(c => string.Equals(c, category, StringComparison.OrdinalIgnoreCase))
+            : TicketCategories.All[^1];
+
+    private static void DeleteFiles(IEnumerable<string> files)
+    {
+        foreach (var file in files)
+        {
+            try { if (File.Exists(file)) File.Delete(file); }
+            catch { /* Pulizia facoltativa. */ }
+        }
+    }
+
     public async Task<AttachmentDownload?> GetAttachmentAsync(
         int ticketId, string attachmentId, string? userName, string? code, bool admin)
     {

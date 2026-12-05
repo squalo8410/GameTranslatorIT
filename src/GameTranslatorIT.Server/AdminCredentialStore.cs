@@ -120,6 +120,29 @@ public sealed class AdminCredentialStore
             }
         }
 
+        // Bootstrap per un server condiviso: se non esiste ancora il file delle
+        // credenziali, una password robusta può arrivare dall'ambiente invece di
+        // usare quella iniziale. La password resta solo come hash PBKDF2.
+        var bootstrap = Environment.GetEnvironmentVariable("GTIT_ADMIN_PASSWORD")?.Trim();
+        if (!string.IsNullOrEmpty(bootstrap) && bootstrap.Length >= 8 && bootstrap.Length <= 128)
+        {
+            var salt = RandomNumberGenerator.GetBytes(SaltBytes);
+            var hash = Rfc2898DeriveBytes.Pbkdf2(
+                bootstrap, salt, InitialIterations, HashAlgorithmName.SHA256, HashBytes);
+            var provisioned = new CredentialFile
+            {
+                Iterations = InitialIterations,
+                Salt = Convert.ToBase64String(salt),
+                Hash = Convert.ToBase64String(hash),
+                UpdatedAt = DateTimeOffset.UtcNow
+            };
+            var provisionedDirectory = Path.GetDirectoryName(path);
+            if (!string.IsNullOrEmpty(provisionedDirectory)) Directory.CreateDirectory(provisionedDirectory);
+            WriteAtomic(path, ApiJson.Serialize(provisioned));
+            ServerLog.Write("INFO", "Credenziali amministratore inizializzate da GTIT_ADMIN_PASSWORD.");
+            return provisioned;
+        }
+
         var initial = new CredentialFile
         {
             Iterations = InitialIterations,

@@ -455,6 +455,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     {
         _settingsService = settingsService;
         Settings = settingsService.Load();
+        BackendClient.RemoteBaseUrl = Settings.SupportServerUrl;
         _provider = CreateProvider();
         _overlay = new OverlayWindow(Settings, () => _settingsService.Save(Settings));
         Admin = new AdminSession(_backendClient);
@@ -2585,6 +2586,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         Settings.CopyFrom(draft);
         Settings.PendingAudioDeviceName = pendingBefore;
         Settings.EnsureCaptureRegions();
+        BackendClient.RemoteBaseUrl = Settings.SupportServerUrl;
         _settingsService.Save(Settings);
         _overlay.ApplySettings();
         if (!_speech.SetVoice(Settings.TtsVoiceName))

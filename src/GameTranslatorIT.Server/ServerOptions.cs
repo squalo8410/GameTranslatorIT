@@ -17,14 +17,16 @@ public sealed class ServerOptions
     public static readonly TimeSpan IdleTimeout = TimeSpan.FromMinutes(30);
     public static readonly TimeSpan SessionLifetime = TimeSpan.FromHours(2);
 
-    public ServerOptions(string dataDirectory, int port)
+    public ServerOptions(string dataDirectory, int port, string bindAddress = "127.0.0.1")
     {
         DataDirectory = dataDirectory;
         Port = port;
+        BindAddress = bindAddress;
     }
 
     public string DataDirectory { get; }
     public int Port { get; }
+    public string BindAddress { get; }
     public string ServerLogPath => Path.Combine(DataDirectory, "server.log");
     public string CredentialsPath => Path.Combine(DataDirectory, "admin.json");
     public string SessionsPath => Path.Combine(DataDirectory, "sessions.json");
@@ -48,6 +50,9 @@ public sealed class ServerOptions
         if (int.TryParse(portText, out var parsed) && parsed >= 0 && parsed <= 65535)
             port = parsed;
 
+        var bind = Environment.GetEnvironmentVariable("GTIT_SERVER_BIND");
+        if (string.IsNullOrWhiteSpace(bind)) bind = "127.0.0.1";
+
         for (var i = 0; i < args.Length - 1; i++)
         {
             if (string.Equals(args[i], "--server-data", StringComparison.OrdinalIgnoreCase))
@@ -55,9 +60,11 @@ public sealed class ServerOptions
             else if (string.Equals(args[i], "--server-port", StringComparison.OrdinalIgnoreCase) &&
                      int.TryParse(args[i + 1], out var argPort) && argPort >= 0 && argPort <= 65535)
                 port = argPort;
+            else if (string.Equals(args[i], "--server-bind", StringComparison.OrdinalIgnoreCase))
+                bind = args[i + 1];
         }
 
-        var options = new ServerOptions(Path.GetFullPath(data), port);
+        var options = new ServerOptions(Path.GetFullPath(data), port, bind.Trim());
         Directory.CreateDirectory(options.DataDirectory);
         Directory.CreateDirectory(options.AttachmentsDirectory);
         return options;

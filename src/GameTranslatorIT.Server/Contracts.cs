@@ -152,6 +152,61 @@ public sealed class StatusRequest
     public string Status { get; set; } = string.Empty;
 }
 
+/// <summary>Allegato contenuto in un file di scambio della richiesta (base64).</summary>
+public sealed class TicketPackageAttachment
+{
+    public string FileName { get; set; } = string.Empty;
+    public long Size { get; set; }
+    public string ContentBase64 { get; set; } = string.Empty;
+}
+
+public sealed class TicketPackageMessage
+{
+    public string Author { get; set; } = string.Empty;
+    public bool IsAdmin { get; set; }
+    public string Body { get; set; } = string.Empty;
+    public DateTimeOffset CreatedAt { get; set; }
+    public List<TicketPackageAttachment> Attachments { get; set; } = new();
+}
+
+/// <summary>
+/// Richiesta di assistenza esportabile su file. Serve a scambiare una richiesta
+/// tra PC diversi quando non è configurato un server assistenza condiviso.
+/// </summary>
+public sealed class TicketPackage
+{
+    public int FormatVersion { get; set; } = 1;
+    public DateTimeOffset ExportedAt { get; set; }
+    public string Code { get; set; } = string.Empty;
+    public string UserName { get; set; } = string.Empty;
+    public string Email { get; set; } = string.Empty;
+    public string Category { get; set; } = string.Empty;
+    public string Subject { get; set; } = string.Empty;
+    public string Status { get; set; } = TicketStatuses.Open;
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+    public List<TicketPackageMessage> Messages { get; set; } = new();
+}
+
+public sealed class UserTicketImportRequest
+{
+    public string UserName { get; set; } = string.Empty;
+    public string Code { get; set; } = string.Empty;
+    public TicketPackage Package { get; set; } = new();
+}
+
+public sealed class AdminTicketImportRequest
+{
+    public TicketPackage Package { get; set; } = new();
+}
+
+public sealed class ImportTicketResponse
+{
+    public TicketDetail Ticket { get; set; } = new();
+    public bool Created { get; set; }
+    public int AddedMessages { get; set; }
+}
+
 /// <summary>Stati ammessi per una richiesta di assistenza.</summary>
 public static class TicketStatuses
 {

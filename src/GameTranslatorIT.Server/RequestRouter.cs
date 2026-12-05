@@ -13,6 +13,7 @@ public sealed class RequestRouter
     private const string WrongPasswordMessage = "Password amministratore non corretta.";
     private const string TooManyAttemptsMessage = "Troppi tentativi di accesso. Attendi un minuto e riprova.";
     private const string TooManyTicketsMessage = "Hai inviato troppe richieste. Attendi un'ora e riprova.";
+    private const long MaxPackageBytes = 14L * 1024 * 1024;
 
     private readonly AdminCredentialStore _credentials;
     private readonly SessionStore _sessions;
@@ -59,6 +60,10 @@ public sealed class RequestRouter
                 return await AdminReplyAsync(request, segments[3]).ConfigureAwait(false);
             if (segments is ["api", "admin", "tickets", _, "status"] && request.Method == "POST")
                 return await AdminStatusAsync(request, segments[3]).ConfigureAwait(false);
+            if (segments is ["api", "admin", "tickets", _, "export"] && request.Method == "GET")
+                return await AdminExportAsync(request, segments[3]).ConfigureAwait(false);
+            if (segments is ["api", "admin", "import"] && request.Method == "POST")
+                return await AdminImportAsync(request).ConfigureAwait(false);
             if (segments is ["api", "admin", "attachments", _, _] && request.Method == "GET")
                 return await AdminAttachmentAsync(request, segments[3], segments[4]).ConfigureAwait(false);
 
@@ -66,10 +71,14 @@ public sealed class RequestRouter
                 return await CreateTicketAsync(request).ConfigureAwait(false);
             if (segments is ["api", "support", "lookup"] && request.Method == "POST")
                 return await LookupAsync(request).ConfigureAwait(false);
+            if (segments is ["api", "support", "import"] && request.Method == "POST")
+                return await UserImportAsync(request).ConfigureAwait(false);
             if (segments is ["api", "support", "tickets", _] && request.Method == "GET")
                 return await UserDetailAsync(request, segments[3]).ConfigureAwait(false);
             if (segments is ["api", "support", "tickets", _, "messages"] && request.Method == "POST")
                 return await UserReplyAsync(request, segments[3]).ConfigureAwait(false);
+            if (segments is ["api", "support", "tickets", _, "export"] && request.Method == "GET")
+                return await UserExportAsync(request, segments[3]).ConfigureAwait(false);
             if (segments is ["api", "support", "attachments", _, _] && request.Method == "GET")
                 return await UserAttachmentAsync(request, segments[3], segments[4]).ConfigureAwait(false);
 
@@ -180,6 +189,33 @@ public sealed class RequestRouter
         return detail is null ? HttpResponse.Error(404, "Richiesta di assistenza non trovata.") : HttpResponse.Json(detail);
     }
 
+    private async Task<HttpResponse> AdminExportAsync(HttpRequest request, string idText)
+    {
+        if (!TryGetAdminToken(request, out _, out _)) return Unauthorized();
+        if (!int.TryParse(idText, out var id)) return HttpResponse.Error(400, "Identificativo non valido.");
+        var package = await _tickets.ExportAsync(id, null, null, admin: true).ConfigureAwait(false);
+        if (package is null) return HttpResponse.Error(404, "Richiesta di assistenza non trovata.");
+        if (ApiJson.Serialize(package).Length > MaxPackageBytes)
+            return HttpResponse.Error(413,
+                "La richiesta è troppo grande per essere esportata in un file (massimo 14 MB).");
+        return HttpResponse.Json(package);
+    }
+
+    private async Task<HttpResponse> AdminImportAsync(HttpRequest request)
+    {
+        if (!TryGetAdminToken(request, out _, out _)) return Unauthorized();
+        if (request.Body.Length > MaxPackageBytes)
+            return HttpResponse.Error(413, "Il file della richiesta supera il limite di 14 MB.");
+        var body = request.BodyAs<AdminTicketImportRequest>();
+        if (body?.Package is null)
+            return HttpResponse.Error(400, "File della richiesta non valido.");
+
+        var (detail, created, added, error) = await _tickets
+            .ImportAsync(body.Package, admin: true, userName: null, code: null).ConfigureAwait(false);
+        if (detail is null) return HttpResponse.Error(400, error);
+        return HttpResponse.Json(new ImportTicketResponse { Ticket = detail, Created = created, AddedMessages = added });
+    }
+
     private async Task<HttpResponse> AdminAttachmentAsync(HttpRequest request, string idText, string attachmentId)
     {
         if (!TryGetAdminToken(request, out _, out _)) return Unauthorized();
@@ -278,6 +314,36 @@ public sealed class RequestRouter
         if (detail is not null) return HttpResponse.Json(detail);
         return HttpResponse.Error(string.Equals(error, "La richiesta è chiusa. Apri una nuova richiesta di assistenza.",
             StringComparison.Ordinal) ? 409 : 404, error);
+    }
+
+    private async Task<HttpResponse> UserExportAsync(HttpRequest request, string idText)
+    {
+        if (!int.TryParse(idText, out var id)) return HttpResponse.Error(400, "Identificativo non valido.");
+        var user = request.Query.TryGetValue("user", out var u) ? u : string.Empty;
+        var code = request.Query.TryGetValue("code", out var c) ? c : string.Empty;
+        var package = await _tickets.ExportAsync(id, user, code, admin: false).ConfigureAwait(false);
+        if (package is null) return HttpResponse.Error(404, "Richiesta di assistenza non trovata.");
+        if (ApiJson.Serialize(package).Length > MaxPackageBytes)
+            return HttpResponse.Error(413,
+                "La richiesta è troppo grande per essere esportata in un file (massimo 14 MB).");
+        return HttpResponse.Json(package);
+    }
+
+    private async Task<HttpResponse> UserImportAsync(HttpRequest request)
+    {
+        if (request.Body.Length > MaxPackageBytes)
+            return HttpResponse.Error(413, "Il file della richiesta supera il limite di 14 MB.");
+        var body = request.BodyAs<UserTicketImportRequest>();
+        if (body?.Package is null)
+            return HttpResponse.Error(400, "File della richiesta non valido.");
+        if (!ValidText(body.UserName, 2, 40))
+            return HttpResponse.Error(400, "Inserisci il nome utente usato nella richiesta.");
+
+        var (detail, created, added, error) = await _tickets
+            .ImportAsync(body.Package, admin: false, body.UserName, body.Code).ConfigureAwait(false);
+        if (detail is null)
+            return HttpResponse.Error(404, error);
+        return HttpResponse.Json(new ImportTicketResponse { Ticket = detail, Created = created, AddedMessages = added });
     }
 
     private async Task<HttpResponse> UserAttachmentAsync(HttpRequest request, string idText, string attachmentId)

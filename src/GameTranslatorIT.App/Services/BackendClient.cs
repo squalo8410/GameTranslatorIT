@@ -100,12 +100,55 @@ public sealed class BackendClient
             $"/api/admin/attachments/{ticketId}/{Uri.EscapeDataString(attachmentId)}",
             token, cancellationToken).ConfigureAwait(false);
 
+    public async Task<TicketPackage> AdminExportTicketAsync(
+        string token, int id, CancellationToken cancellationToken = default) =>
+        await SendAsync<TicketPackage>(HttpMethod.Get, $"/api/admin/tickets/{id}/export", null, token,
+            cancellationToken).ConfigureAwait(false);
+
+    public async Task<ImportTicketResponse> AdminImportTicketAsync(
+        string token, TicketPackage package, CancellationToken cancellationToken = default) =>
+        await SendAsync<ImportTicketResponse>(HttpMethod.Post, "/api/admin/import",
+            new AdminTicketImportRequest { Package = package }, token, cancellationToken).ConfigureAwait(false);
+
+    public async Task<TicketPackage> UserExportTicketAsync(
+        int id, string userName, string code, CancellationToken cancellationToken = default) =>
+        await SendAsync<TicketPackage>(HttpMethod.Get,
+            $"/api/support/tickets/{id}/export?user={Uri.EscapeDataString(userName)}&code={Uri.EscapeDataString(code)}",
+            null, null, cancellationToken).ConfigureAwait(false);
+
+    public async Task<ImportTicketResponse> UserImportTicketAsync(
+        string userName, string code, TicketPackage package, CancellationToken cancellationToken = default) =>
+        await SendAsync<ImportTicketResponse>(HttpMethod.Post, "/api/support/import",
+            new UserTicketImportRequest { UserName = userName, Code = code, Package = package },
+            null, cancellationToken).ConfigureAwait(false);
+
     public sealed record AttachmentDownload(string FileName, byte[] Content);
+
+    /// <summary>
+    /// Indirizzo di un server assistenza condiviso. Vuoto = servizio locale.
+    /// Impostato dall'app dalle impostazioni; la variabile GTIT_SUPPORT_SERVER
+    /// ha la priorità.
+    /// </summary>
+    public static string? RemoteBaseUrl { get; set; }
+
+    private static async Task<string> ResolveBaseUrlAsync(CancellationToken cancellationToken)
+    {
+        var remote = Environment.GetEnvironmentVariable("GTIT_SUPPORT_SERVER");
+        if (string.IsNullOrWhiteSpace(remote)) remote = RemoteBaseUrl;
+        if (!string.IsNullOrWhiteSpace(remote) &&
+            Uri.TryCreate(remote.Trim(), UriKind.Absolute, out var uri) &&
+            (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
+        {
+            return remote.Trim().TrimEnd('/');
+        }
+
+        return await BackendHost.GetBaseUrlAsync(cancellationToken).ConfigureAwait(false);
+    }
 
     private static async Task<T> SendAsync<T>(
         HttpMethod method, string path, object? body, string? token, CancellationToken cancellationToken)
     {
-        var baseUrl = await BackendHost.GetBaseUrlAsync(cancellationToken).ConfigureAwait(false);
+        var baseUrl = await ResolveBaseUrlAsync(cancellationToken).ConfigureAwait(false);
         using var request = new HttpRequestMessage(method, baseUrl + path);
         if (body is not null)
         {
@@ -154,7 +197,7 @@ public sealed class BackendClient
     private static async Task<AttachmentDownload> DownloadAsync(
         string path, string? token, CancellationToken cancellationToken)
     {
-        var baseUrl = await BackendHost.GetBaseUrlAsync(cancellationToken).ConfigureAwait(false);
+        var baseUrl = await ResolveBaseUrlAsync(cancellationToken).ConfigureAwait(false);
         using var request = new HttpRequestMessage(HttpMethod.Get, baseUrl + path);
         if (!string.IsNullOrWhiteSpace(token))
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);

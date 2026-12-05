@@ -13,7 +13,7 @@
         <StackPanel Grid.Row="0" Margin="0,0,0,12">
             <TextBlock Text="DASHBOARD ASSISTENZA" Style="{StaticResource Heading}" />
             <TextBlock Style="{StaticResource Muted}" Margin="0,4,0,0"
-                       Text="Le azioni di questa finestra sono autorizzate dal servizio locale tramite la sessione amministratore." />
+                       Text="Questa dashboard legge le richieste salvate su questo PC. Usa «Importa richiesta da file» per aprire un file .gtiticket ricevuto da un altro PC." />
             <TextBlock x:Name="AdminInfoText" Foreground="{StaticResource App.Accent}" FontWeight="SemiBold"
                        Margin="0,4,0,0" />
         </StackPanel>
@@ -51,6 +51,9 @@
                         <Button Content="Aggiorna elenco" Click="Refresh_Click" Padding="12,6" Margin="0,0,8,0" />
                         <TextBlock x:Name="CountText" Style="{StaticResource Muted}" VerticalAlignment="Center" />
                     </StackPanel>
+                    <Button Content="Importa richiesta da file…" Click="Import_Click" Padding="12,6"
+                            HorizontalAlignment="Left" Margin="0,0,0,8"
+                            ToolTip="Apre un file .gtiticket esportato da un altro PC." />
                 </StackPanel>
 
                 <TextBlock Grid.Row="1" x:Name="ListError" Foreground="{StaticResource App.Error}" TextWrapping="Wrap"
@@ -73,7 +76,7 @@
                         <StackPanel>
                             <TextBlock Text="Nessuna richiesta presente" FontWeight="SemiBold" TextWrapping="Wrap" />
                             <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,6,0,0"
-                                       Text="Le richieste inviate dalla Chat Assistenza compariranno qui. Premi «Aggiorna elenco» per ricaricare." />
+                                       Text="Le richieste inviate dalla Chat Assistenza compariranno qui. Puoi anche importare un file .gtiticket ricevuto da un altro PC, oppure premere «Aggiorna elenco» per ricaricare." />
                         </StackPanel>
                     </Border>
                 </Grid>
@@ -134,6 +137,9 @@
                                       AutomationProperties.Name="Stato richiesta" />
                             <Button x:Name="ApplyStatusButton" Content="Applica stato" Click="ApplyStatus_Click"
                                     Padding="12,6" IsEnabled="False" />
+                            <Button x:Name="ExportButton" Content="Esporta richiesta" Click="Export_Click"
+                                    Padding="12,6" Margin="8,0,0,0" IsEnabled="False"
+                                    ToolTip="Salva la richiesta selezionata in un file .gtiticket." />
                         </StackPanel>
                         <Button x:Name="ReplyButton" Content="INVIA RISPOSTA" Click="Reply_Click"
                                 HorizontalAlignment="Right" Padding="16,7" FontSize="13" IsEnabled="False" />

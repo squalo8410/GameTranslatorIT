@@ -396,6 +396,23 @@
                     </StackPanel>
                 </Border>
 
+                <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock Text="ASSISTENZA" Style="{StaticResource SubHeading}" />
+                        <TextBlock Text="Server assistenza condiviso (facoltativo)" Style="{StaticResource Muted}"
+                                   Margin="0,8,0,4" />
+                        <TextBox x:Name="SupportServerUrlBox" Width="520" HorizontalAlignment="Left"
+                                 Text="{Binding SupportServerUrl, UpdateSourceTrigger=PropertyChanged}"
+                                 ToolTip="Es. https://assistenza.example.it — vuoto = solo servizio locale e file .gtiticket." />
+                        <TextBlock Style="{StaticResource Muted}" Margin="0,8,0,0" TextWrapping="Wrap">
+                            Vuoto: la Chat Assistenza resta su questo PC. Per far arrivare una richiesta al supporto
+                            su un altro PC, esportala come file .gtiticket e inviala all'amministratore (o importa il
+                            file ricevuto). Con un indirizzo configurato, utente e amministratore usano lo stesso
+                            server condiviso. La variabile GTIT_SUPPORT_SERVER ha la priorità su questo campo.
+                        </TextBlock>
+                    </StackPanel>
+                </Border>
+
                 <Border Style="{StaticResource Card}">
                     <StackPanel>
                         <TextBlock Text="LOG E CONSOLE ERRORI" Style="{StaticResource SubHeading}" />

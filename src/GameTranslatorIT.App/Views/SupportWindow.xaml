@@ -13,7 +13,7 @@
         <StackPanel Grid.Row="0" Margin="0,0,0,12">
             <TextBlock Text="CHAT ASSISTENZA" Style="{StaticResource Heading}" />
             <TextBlock Style="{StaticResource Muted}" Margin="0,4,0,0"
-                       Text="Invia una richiesta al supporto di GameTranslator IT. Il nome utente è obbligatorio; non serve alcun account o password." />
+                       Text="Le richieste restano su questo PC. Per farle arrivare al supporto su un altro PC, esporta la richiesta come file .gtiticket e invialo all'amministratore. Il nome utente è obbligatorio; non serve alcun account o password." />
         </StackPanel>
 
         <TabControl Grid.Row="1">
@@ -83,6 +83,12 @@
                         <StackPanel Orientation="Horizontal" Margin="0,8,0,8">
                             <Button Content="Cerca" Click="Lookup_Click" Padding="12,6" Margin="0,0,6,0" />
                             <Button Content="Aggiorna" Click="RefreshTickets_Click" Padding="12,6" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                            <Button x:Name="ExportTicketButton" Content="Esporta…" Click="Export_Click" Padding="12,6" Margin="0,0,6,0"
+                                    IsEnabled="False" ToolTip="Salva la richiesta selezionata in un file .gtiticket da inviare al supporto." />
+                            <Button Content="Importa file…" Click="Import_Click" Padding="12,6"
+                                    ToolTip="Importa un file .gtiticket ricevuto dal supporto o da un altro PC." />
                         </StackPanel>
                         <TextBlock x:Name="TicketsEmptyText" Style="{StaticResource Muted}" Visibility="Collapsed"
                                    Text="Nessuna richiesta trovata per questo nome utente." Margin="0,0,0,6" />

@@ -2,7 +2,7 @@
 
 Software desktop Windows che rileva i sottotitoli dei videogiochi in 58 lingue, li traduce in qualsiasi altra lingua supportata in tempo reale e mostra il risultato in un overlay trasparente sopra il gioco.
 
-**Stato:** FASE 1–10 completate. EXE classico, MSIX firmato, copia portable (anche con tutti i 100 modelli inclusi), aggiornamenti automatici e differenziali via GitHub Releases, installazione bulk delle lingue, eliminazione delle selezioni e supporto completo alle lingue richieste. Versione sorgente e ultima release pubblica: **1.1.13** (`v1.1.13`). Dalla 1.1.11 l'app include **Chat Assistenza** e **Accesso Admin**: un unico programma con modalità utente normale e modalità amministratore, senza login per l'utente normale e senza un secondo eseguibile. L'installer EXE e la portable includono il runtime LibreTranslate con Python, quindi non serve installare Python. Log persistenti e console errori sono disponibili dall'app; se il motore locale manca dopo un aggiornamento differenziale, l'app può ripararlo da solo o con il pulsante **Ripara motore locale**. Ogni frase viene letta una sola volta e può essere riascoltata con l'apposito pulsante; il pannello **SCHERMI** indica quanti monitor sono rilevati e quale monitor è selezionato. I volumi reali di casse e microfono sono disponibili nel pannello di controllo, nel controllo rapido e nelle impostazioni, mentre il pannello **DISPOSITIVI IN USCITA** resta essenziale.
+**Stato:** FASE 1–10 completate. EXE classico, MSIX firmato, copia portable (anche con tutti i 100 modelli inclusi), aggiornamenti automatici e differenziali via GitHub Releases, installazione bulk delle lingue, eliminazione delle selezioni e supporto completo alle lingue richieste. Versione sorgente e ultima release pubblica: **1.1.14** (`v1.1.14`). Dalla 1.1.11 l'app include **Chat Assistenza** e **Accesso Admin**: un unico programma con modalità utente normale e modalità amministratore, senza login per l'utente normale e senza un secondo eseguibile. L'installer EXE e la portable includono il runtime LibreTranslate con Python, quindi non serve installare Python. Log persistenti e console errori sono disponibili dall'app; se il motore locale manca dopo un aggiornamento differenziale, l'app può ripararlo da solo o con il pulsante **Ripara motore locale**. Ogni frase viene letta una sola volta e può essere riascoltata con l'apposito pulsante; il pannello **SCHERMI** indica quanti monitor sono rilevati e quale monitor è selezionato. I volumi reali di casse e microfono sono disponibili nel pannello di controllo, nel controllo rapido e nelle impostazioni, mentre il pannello **DISPOSITIVI IN USCITA** resta essenziale.
 
 ---
 
@@ -291,6 +291,21 @@ L'app resta un unico programma: l'utente normale non deve creare account né eff
 - **Verifica lato servizio**: ogni endpoint privilegiato (elenco, dettaglio, risposta, cambio stato, allegati, cambio password) richiede `Authorization: Bearer <token>` e viene autorizzato dal servizio. Modificare i file o i flag del client non concede privilegi.
 - **Protezioni**: massimo 5 tentativi di login al minuto e 20 nuove richieste all'ora; messaggi di errore in italiano, incluso `Password amministratore non corretta.` per la password sbagliata.
 - **Richieste**: l'utente ritrova le proprie richieste tramite `Nome utente`; il dettaglio, le repliche e gli allegati richiedono anche il codice della richiesta. L'amministratore vede tutte le richieste e può rispondere o cambiarne lo stato.
+
+### Assistenza tra PC diversi
+
+La Chat Assistenza ha due modi di funzionamento, entrambi senza account per l'utente normale:
+
+1. **Solo questo PC (predefinito)**. Il servizio locale ascolta su `127.0.0.1` e conserva le richieste in `%LOCALAPPDATA%\GameTranslatorIT\Server\`. Una richiesta creata sul PC dell'utente non compare da sola sul PC dell'amministratore: per trasferirla si usa il file di scambio.
+2. **Server condiviso (facoltativo)**. In **Impostazioni → ASSISTENZA** si inserisce l'indirizzo del server comune (es. `https://assistenza.example.it`). Utente e amministratore usano così lo stesso archivio. La variabile `GTIT_SUPPORT_SERVER` ha la priorità sul campo. Il server si avvia con `GameTranslatorIT.App.exe --server --server-data <cartella> --server-port <porta> --server-bind 0.0.0.0` (oppure `GTIT_SERVER_DATA`, `GTIT_SERVER_PORT`, `GTIT_SERVER_BIND`). In produzione va pubblicato dietro un reverse proxy HTTPS: il servizio parla HTTP e non gestisce da solo i certificati. Alla prima creazione di `admin.json`, la variabile `GTIT_ADMIN_PASSWORD` imposta una password amministratore robusta senza salvarla mai in chiaro.
+
+**File di scambio `.gtiticket`** (funziona sempre, anche senza server condiviso):
+
+- L'utente seleziona **Esporta…** nella scheda «I miei ticket» e invia il file `.gtiticket` all'amministratore.
+- L'amministratore usa **Importa richiesta da file…** nella dashboard: la richiesta viene creata nel suo archivio, con allegati e conversazione.
+- Dopo la risposta, l'amministratore usa **Esporta richiesta** e restituisce il file all'utente, che lo importa con **Importa file…**. I messaggi già presenti non vengono duplicati (confronto per data, autore e testo).
+
+Il file `.gtiticket` è JSON leggibile e contiene la conversazione e gli allegati: va trattato come un documento personale.
 
 ---
 

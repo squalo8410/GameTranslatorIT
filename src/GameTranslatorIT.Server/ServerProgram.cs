@@ -43,7 +43,10 @@ public static class ServerProgram
             TcpListener listener;
             try
             {
-                listener = new TcpListener(IPAddress.Loopback, options.Port);
+                var bindAddress = IPAddress.TryParse(options.BindAddress, out var parsedBind)
+                    ? parsedBind
+                    : IPAddress.Loopback;
+                listener = new TcpListener(bindAddress, options.Port);
                 listener.Start(100);
             }
             catch (Exception ex)
@@ -60,7 +63,10 @@ public static class ServerProgram
                 StartedAt = DateTimeOffset.UtcNow
             };
             AdminCredentialStore.WriteAtomic(options.EndpointPath, ApiJson.Serialize(endpointInfo));
-            ServerLog.Write("INFO", $"In ascolto su http://127.0.0.1:{endpoint.Port}/ (solo loopback).");
+            var reachable = IPAddress.IsLoopback(endpoint.Address)
+                ? "solo loopback"
+                : "rete locale/Internet";
+            ServerLog.Write("INFO", $"In ascolto su http://{options.BindAddress}:{endpoint.Port}/ ({reachable}).");
 
             var clock = new ActivityClock();
             clock.Touch();

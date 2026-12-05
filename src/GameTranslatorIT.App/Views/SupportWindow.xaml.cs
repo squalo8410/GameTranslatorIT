@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using GameTranslatorIT.App.Services;
@@ -188,6 +189,104 @@ public partial class SupportWindow : Window
         await LoadTicketsAsync(LookupNameBox.Text.Trim(), selected);
     }
 
+    private async void Export_Click(object sender, RoutedEventArgs e)
+    {
+        if (TicketsList.SelectedItem is not TicketRow row)
+        {
+            ShowTicketsError("Seleziona una richiesta da esportare.");
+            return;
+        }
+
+        try
+        {
+            var package = await _client.UserExportTicketAsync(row.Id, _lookupUserName, row.Code);
+            var dialog = new SaveFileDialog
+            {
+                Title = "Esporta richiesta di assistenza",
+                Filter = "Richiesta GameTranslator IT (*.gtiticket)|*.gtiticket|JSON (*.json)|*.json|Tutti i file|*.*",
+                FileName = SafeFileName(package.Code) + ".gtiticket",
+                DefaultExt = ".gtiticket",
+                AddExtension = true
+            };
+            if (dialog.ShowDialog(this) != true) return;
+
+            var json = JsonSerializer.Serialize(
+                package, new JsonSerializerOptions(ApiJson.Options) { WriteIndented = true });
+            await File.WriteAllTextAsync(dialog.FileName, json);
+            MessageBox.Show(this,
+                $"Richiesta esportata in:\n{dialog.FileName}\n\nInvia questo file all'amministratore per farla arrivare su un altro PC.",
+                "Esporta richiesta", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (BackendException ex)
+        {
+            ShowTicketsError(ex.Message);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            ShowTicketsError($"Impossibile salvare il file: {ex.Message}");
+        }
+    }
+
+    private async void Import_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "Importa una richiesta di assistenza",
+            Filter = "Richiesta GameTranslator IT (*.gtiticket)|*.gtiticket|JSON (*.json)|*.json|Tutti i file|*.*"
+        };
+        if (dialog.ShowDialog(this) != true) return;
+
+        TicketPackage? package;
+        try
+        {
+            package = ApiJson.Deserialize<TicketPackage>(await File.ReadAllTextAsync(dialog.FileName));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            ShowTicketsError("Il file selezionato non è una richiesta GameTranslator IT valida.");
+            return;
+        }
+
+        if (package is null || string.IsNullOrWhiteSpace(package.Code) ||
+            string.IsNullOrWhiteSpace(package.UserName))
+        {
+            ShowTicketsError("Il file selezionato non è una richiesta GameTranslator IT valida.");
+            return;
+        }
+
+        SetBusy(true);
+        try
+        {
+            var imported = await _client.UserImportTicketAsync(package.UserName, package.Code, package);
+            _lookupUserName = package.UserName;
+            LookupNameBox.Text = package.UserName;
+            await LoadTicketsAsync(package.UserName, imported.Ticket.Ticket.Id);
+
+            var message = imported.Created
+                ? "Richiesta importata correttamente."
+                : imported.AddedMessages > 0
+                    ? $"Importati {imported.AddedMessages} nuovi messaggi."
+                    : "La richiesta era già aggiornata: nessun nuovo messaggio da importare.";
+            MessageBox.Show(this, message, "Importa richiesta",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (BackendException ex)
+        {
+            ShowTicketsError(ex.Message);
+        }
+        finally
+        {
+            SetBusy(false);
+        }
+    }
+
+    private static string SafeFileName(string value)
+    {
+        var invalid = Path.GetInvalidFileNameChars();
+        var cleaned = new string(value.Where(c => !invalid.Contains(c)).ToArray()).Trim();
+        return cleaned.Length == 0 ? "richiesta" : cleaned;
+    }
+
     private async Task LoadTicketsAsync(string userName, int? selectId)
     {
         if (userName.Length < 2)
@@ -276,6 +375,7 @@ public partial class SupportWindow : Window
         var closed = string.Equals(ticket.Status, TicketStatuses.Closed, StringComparison.OrdinalIgnoreCase);
         ReplyBox.IsEnabled = !closed;
         ReplyButton.IsEnabled = !closed;
+        ExportTicketButton.IsEnabled = true;
         ReplyHint.Text = closed
             ? "La richiesta è chiusa: apri una nuova richiesta se serve altro aiuto."
             : "Scrivi una risposta per questa richiesta.";
@@ -289,6 +389,7 @@ public partial class SupportWindow : Window
         MessagesList.ItemsSource = null;
         ReplyBox.IsEnabled = false;
         ReplyButton.IsEnabled = false;
+        ExportTicketButton.IsEnabled = false;
         ReplyHint.Text = "Seleziona una richiesta per rispondere.";
     }
 
@@ -313,6 +414,7 @@ public partial class SupportWindow : Window
         SubmitButton.IsEnabled = !busy;
         ReplyButton.IsEnabled = !busy && _detail is not null &&
             !string.Equals(_detail.Ticket.Status, TicketStatuses.Closed, StringComparison.OrdinalIgnoreCase);
+        ExportTicketButton.IsEnabled = !busy && _detail is not null;
         SubmitButton.Content = busy ? "Invio…" : "INVIA RICHIESTA";
     }
 

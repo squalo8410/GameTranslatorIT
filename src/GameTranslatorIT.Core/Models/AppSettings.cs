@@ -204,6 +204,13 @@ public sealed class AppSettings
     public string SupportUserName { get; set; } = string.Empty;
 
     /// <summary>
+    /// URL di un server assistenza condiviso (es. https://assistenza.example.it).
+    /// Vuoto = la Chat Assistenza usa il servizio locale e i file .gtiticket.
+    /// Può essere sovrascritto dalla variabile GTIT_SUPPORT_SERVER.
+    /// </summary>
+    public string SupportServerUrl { get; set; } = string.Empty;
+
+    /// <summary>
     /// URL HTTPS di un manifest di aggiornamento alternativo. Vuoto = viene cercato
     /// tra gli asset della release GitHub, esattamente come i pacchetti già pubblicati.
     /// Può essere sovrascritto dalla variabile GITUPDATER_MANIFEST_URL.
