@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 
@@ -188,7 +188,6 @@ internal static class ApplyDeltaScript
                 }
             }
 
-            # Il servizio assistenza gira come processo figlio dello stesso eseguibile
             # (--server) e mantiene caricati i DLL: senza arrestarlo la sostituzione fallisce.
             Stop-ProcessiInstallazione
 
@@ -257,3 +256,4 @@ internal static class ApplyDeltaScript
         }
         """;
 }
+

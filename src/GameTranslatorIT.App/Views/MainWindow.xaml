@@ -1,4 +1,4 @@
-<Window x:Class="GameTranslatorIT.App.Views.MainWindow"
+﻿<Window x:Class="GameTranslatorIT.App.Views.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:models="clr-namespace:GameTranslatorIT.Core.Models;assembly=GameTranslatorIT.Core"
@@ -9,7 +9,7 @@
         <DataTemplate x:Key="LanguageItemTemplate">
             <StackPanel Orientation="Horizontal">
                 <TextBlock Text="{Binding Code}" Foreground="White" FontWeight="SemiBold" />
-                <TextBlock Text=" — " Foreground="White" />
+                <TextBlock Text=" â€” " Foreground="White" />
                 <TextBlock Text="{Binding DisplayName}" Foreground="White" />
             </StackPanel>
         </DataTemplate>
@@ -156,7 +156,7 @@
                             <RadioButton GroupName="CaptureSource" Content="Solo riquadri selezionati"
                                          IsChecked="{Binding CaptureSource, Converter={StaticResource EnumEqual}, ConverterParameter={x:Static models:CaptureSourceKind.Selection}}"
                                          ToolTip="Legge solo le aree disegnate con Crea / modifica selezione" />
-                            <TextBlock Text="Con questa modalità l'app legge soltanto i riquadri scelti qui sotto, non tutto lo schermo o la finestra."
+                            <TextBlock Text="Con questa modalitÃ  l'app legge soltanto i riquadri scelti qui sotto, non tutto lo schermo o la finestra."
                                        Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,8" />
                             <TextBlock Text="{Binding RegionsSummary}" Style="{StaticResource Muted}" Margin="0,0,0,8" />
                             <DockPanel Margin="0,0,0,8" LastChildFill="False">
@@ -207,14 +207,14 @@
                                                            FontWeight="SemiBold" VerticalAlignment="Center" />
                                                 <Button Grid.Column="3" Content="Scegli" Click="SelectRegion_Click"
                                                         Margin="0,0,4,0" Padding="6,2" FontSize="11" />
-                                                <Button Grid.Column="4" Content="Modalità" Click="CycleMode_Click"
+                                                <Button Grid.Column="4" Content="ModalitÃ " Click="CycleMode_Click"
                                                         Padding="6,2" FontSize="11" />
                                             </Grid>
                                         </Border>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
-                            <TextBlock Text="F1–F12: muto · Ctrl+F1–F12: seleziona · Ctrl+Shift+F1–F12: modalità"
+                            <TextBlock Text="F1â€“F12: muto Â· Ctrl+F1â€“F12: seleziona Â· Ctrl+Shift+F1â€“F12: modalitÃ "
                                        Style="{StaticResource Muted}" Margin="0,8,0,0" />
                         </StackPanel>
                     </Expander>
@@ -225,7 +225,7 @@
                             <ComboBox ItemsSource="{Binding VisibleAudioOutputDevices}"
                                       SelectedItem="{Binding ChosenAudioOutputDevice}"
                                       DisplayMemberPath="DisplayName"
-                                      ToolTip="Qualsiasi uscita è selezionabile: se non è attiva l'app proverà a collegarla">
+                                      ToolTip="Qualsiasi uscita Ã¨ selezionabile: se non Ã¨ attiva l'app proverÃ  a collegarla">
                                 <ComboBox.ItemContainerStyle>
                                     <Style TargetType="ComboBoxItem">
                                         <Setter Property="ToolTip" Value="{Binding AvailabilityHint}" />
@@ -242,7 +242,7 @@
                                       IsChecked="{Binding Settings.ShowOnlyActiveAudioDevices}"
                                       Checked="ActiveAudioFilter_Changed" Unchecked="ActiveAudioFilter_Changed"
                                       Margin="0,6,0,0" />
-                            <Button Content="Scegli dispositivo…" Command="{Binding OpenAudioDeviceWindowCommand}"
+                            <Button Content="Scegli dispositivoâ€¦" Command="{Binding OpenAudioDeviceWindowCommand}"
                                     HorizontalAlignment="Left" Margin="0,8,0,0" />
                             <Button Content="Aggiorna dispositivi audio" Command="{Binding RefreshAudioDevicesCommand}"
                                     HorizontalAlignment="Left" Margin="0,8,0,0" />
@@ -261,9 +261,9 @@
                         </StackPanel>
                     </Expander>
 
-                    <Expander Header="VELOCITÀ" Style="{StaticResource CategoryExpander}">
+                    <Expander Header="VELOCITÃ€" Style="{StaticResource CategoryExpander}">
                         <StackPanel>
-                            <TextBlock Text="Velocità di lettura della voce" Style="{StaticResource Muted}" Margin="0,0,0,4" />
+                            <TextBlock Text="VelocitÃ  di lettura della voce" Style="{StaticResource Muted}" Margin="0,0,0,4" />
                             <DockPanel Margin="0,0,0,12">
                                 <Slider x:Name="VoiceRateSlider" Minimum="50" Maximum="200" SmallChange="5" LargeChange="25"
                                         Value="{Binding Settings.VoiceRate}" ValueChanged="VoiceSetting_Changed" />
@@ -277,7 +277,7 @@
                                 <TextBlock Text="{Binding Value, ElementName=ReadIntervalSlider, StringFormat={}{0} ms}"
                                            Margin="12,0,0,0" VerticalAlignment="Center" MinWidth="62" />
                             </DockPanel>
-                            <TextBlock Text="Meno ms = lettura più rapida. Più ms = lettura più distanziata."
+                            <TextBlock Text="Meno ms = lettura piÃ¹ rapida. PiÃ¹ ms = lettura piÃ¹ distanziata."
                                        Style="{StaticResource Muted}" Margin="0,6,0,0" />
                         </StackPanel>
                     </Expander>
@@ -288,7 +288,7 @@
                             <ComboBox ItemsSource="{Binding SourceLanguageOptions}" ItemTemplate="{StaticResource LanguageItemTemplate}"
                                       SelectedValuePath="Code" SelectedValue="{Binding Settings.SourceLanguage}"
                                       SelectionChanged="LanguageSetting_Changed"
-                                      ToolTip="Testo letto dal gioco. Il codice è quello salvato nelle impostazioni" />
+                                      ToolTip="Testo letto dal gioco. Il codice Ã¨ quello salvato nelle impostazioni" />
                             <TextBlock Text="Lingua target (traduzione)" Style="{StaticResource Muted}" Margin="0,10,0,4" />
                             <ComboBox ItemsSource="{Binding TargetLanguageOptions}" ItemTemplate="{StaticResource LanguageItemTemplate}"
                                       SelectedValuePath="Code" SelectedValue="{Binding Settings.TargetLanguage}"
@@ -329,21 +329,11 @@
                             <Button Content="Pannello di controllo" Command="{Binding OpenControlPanelCommand}" Margin="0,0,0,8" />
                             <Button Content="Verifica traduzione locale" Command="{Binding TestTranslationCommand}" Margin="0,0,0,8" />
                             <Button Content="Impostazioni" Command="{Binding OpenSettingsCommand}" Margin="0,0,0,8" />
-                            <Button Content="Chat Assistenza" Command="{Binding OpenSupportCommand}" Margin="0,0,0,8" />
-                            <Button Content="Accesso Admin" Command="{Binding OpenAdminLoginCommand}" Margin="0,0,0,8"
-                                    Visibility="{Binding IsAdmin, Converter={StaticResource InverseBoolToVis}}" />
-                            <Button Content="Dashboard assistenza (Admin)" Command="{Binding OpenAdminTicketsCommand}"
-                                    Margin="0,0,0,8"
-                                    Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}" />
-                            <Button Content="Esci da amministratore" Command="{Binding AdminLogoutCommand}"
-                                    Style="{StaticResource StopButton}" FontSize="14" Padding="14,8"
-                                    Margin="0,0,0,8"
-                                    Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}" />
                             <Button Content="Log e errori" Command="{Binding OpenDiagnosticCommand}" Margin="0,0,0,8" />
                             <Button Content="Ripara motore locale" Command="{Binding RepairRuntimeCommand}" Margin="0,0,0,8" />
                             <Button Content="Sblocca / blocca overlay" Command="{Binding ToggleOverlayEditCommand}"
                                     Margin="0,0,0,8" />
-                            <Button Content="Posizione / dimensione overlay…"
+                            <Button Content="Posizione / dimensione overlayâ€¦"
                                     Command="{Binding OpenOverlayGeometryWindowCommand}"
                                     Margin="0,0,0,8" />
                             <Button Content="Controlla aggiornamenti"
@@ -357,18 +347,8 @@
 
             <!-- Colonna destra -->
             <StackPanel Grid.Column="1">
-                <Border Style="{StaticResource Card}" Margin="0,0,0,14"
-                        Background="#332A1A0C" BorderBrush="{StaticResource App.Accent}"
-                        Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}">
-                    <StackPanel>
-                        <TextBlock Text="MODALITÀ AMMINISTRATORE ATTIVA"
-                                   Foreground="{StaticResource App.Accent}" FontWeight="Bold" />
-                        <TextBlock Text="{Binding AdminSessionText}" Style="{StaticResource Muted}" Margin="0,4,0,0" />
-                    </StackPanel>
-                </Border>
                 <Border Style="{StaticResource Card}" Margin="0,0,0,14">
                     <StackPanel>
-                        <TextBlock Text="CONTROLLO RAPIDO" Style="{StaticResource SubHeading}" />
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
                             <Button Content="AVVIA TRADUZIONE" Style="{StaticResource PrimaryButton}"
                                     Command="{Binding StartCommand}" Margin="0,0,10,0" />
@@ -380,7 +360,7 @@
                         <ComboBox ItemsSource="{Binding VisibleAudioOutputDevices}"
                                   SelectedItem="{Binding ChosenAudioOutputDevice}"
                                   DisplayMemberPath="DisplayName"
-                                  ToolTip="Qualsiasi uscita è selezionabile: se non è attiva l'app proverà a collegarla">
+                                  ToolTip="Qualsiasi uscita Ã¨ selezionabile: se non Ã¨ attiva l'app proverÃ  a collegarla">
                             <ComboBox.ItemContainerStyle>
                                 <Style TargetType="ComboBoxItem">
                                     <Setter Property="ToolTip" Value="{Binding AvailabilityHint}" />
@@ -388,7 +368,7 @@
                             </ComboBox.ItemContainerStyle>
                         </ComboBox>
                         <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                            <Button Content="Scegli dispositivo…" Command="{Binding OpenAudioDeviceWindowCommand}"
+                            <Button Content="Scegli dispositivoâ€¦" Command="{Binding OpenAudioDeviceWindowCommand}"
                                     Margin="0,0,10,0" />
                             <Button Content="Aggiorna dispositivi audio" Command="{Binding RefreshAudioDevicesCommand}"
                                     Margin="0,0,10,0" />
@@ -501,3 +481,4 @@
         </DockPanel>
     </Grid>
 </Window>
+

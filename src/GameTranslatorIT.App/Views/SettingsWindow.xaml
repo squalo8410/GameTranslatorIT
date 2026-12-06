@@ -1,8 +1,8 @@
-<Window x:Class="GameTranslatorIT.App.Views.SettingsWindow"
+﻿<Window x:Class="GameTranslatorIT.App.Views.SettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:models="clr-namespace:GameTranslatorIT.Core.Models;assembly=GameTranslatorIT.Core"
-        Title="Impostazioni — GameTranslator IT" Height="780" Width="720"
+        Title="Impostazioni â€” GameTranslator IT" Height="780" Width="720"
         MinHeight="640" MinWidth="620" WindowStartupLocation="Manual">
 
     <Window.Resources>
@@ -16,7 +16,7 @@
         <DataTemplate x:Key="LanguageItemTemplate">
             <StackPanel Orientation="Horizontal">
                 <TextBlock Text="{Binding Code}" Foreground="{StaticResource App.Text}" FontWeight="SemiBold" />
-                <TextBlock Text=" — " Foreground="{StaticResource App.Text}" />
+                <TextBlock Text=" â€” " Foreground="{StaticResource App.Text}" />
                 <TextBlock Text="{Binding DisplayName}" Foreground="{StaticResource App.Text}" />
             </StackPanel>
         </DataTemplate>
@@ -60,7 +60,7 @@
                                       SelectedValuePath="Code"
                                       SelectedValue="{Binding SourceLanguage}" Margin="0,3"
                                       Background="Black" Foreground="White"
-                                      ToolTip="Tutte le lingue disponibili; il codice è quello salvato nelle impostazioni">
+                                      ToolTip="Tutte le lingue disponibili; il codice Ã¨ quello salvato nelle impostazioni">
                                 <ComboBox.Resources>
                                     <Style TargetType="ComboBoxItem" BasedOn="{StaticResource {x:Type ComboBoxItem}}">
                                         <Setter Property="Background" Value="Black" />
@@ -85,7 +85,7 @@
                                       SelectedValuePath="Code"
                                       SelectedValue="{Binding TargetLanguage}" Margin="0,3"
                                       Background="Black" Foreground="White"
-                                      ToolTip="Tutte le lingue disponibili; il codice è quello salvato nelle impostazioni">
+                                      ToolTip="Tutte le lingue disponibili; il codice Ã¨ quello salvato nelle impostazioni">
                                 <ComboBox.Resources>
                                     <Style TargetType="ComboBoxItem" BasedOn="{StaticResource {x:Type ComboBoxItem}}">
                                         <Setter Property="Background" Value="Black" />
@@ -115,7 +115,7 @@
                                       ItemTemplate="{StaticResource LanguageItemTemplate}"
                                       SelectedValuePath="Code" SelectedValue="{Binding OcrLanguage}"
                                       Margin="0,3" Background="Black" Foreground="White"
-                                      ToolTip="Riconoscitore Windows usato per leggere i sottotitoli. Serve quando la lingua di traduzione è 'auto'." />
+                                      ToolTip="Riconoscitore Windows usato per leggere i sottotitoli. Serve quando la lingua di traduzione Ã¨ 'auto'." />
 
                             <TextBlock Grid.Row="5" Grid.Column="0" Text="Fallback online" VerticalAlignment="Center" />
                             <CheckBox x:Name="OnlineFallbackCheck" Grid.Row="5" Grid.Column="1"
@@ -124,10 +124,10 @@
                                       Checked="OnlineFallback_Changed" Unchecked="OnlineFallback_Changed"
                                       Foreground="White" Margin="0,3" />
                         </Grid>
-                        <Button Content="Installa altre lingue OCR di Windows…" HorizontalAlignment="Left"
+                        <Button Content="Installa altre lingue OCR di Windowsâ€¦" HorizontalAlignment="Left"
                                 Margin="0,8,0,0" Padding="8,4" Click="InstallOcrLanguages_Click" />
                         <TextBlock x:Name="LanguageInfoText" Style="{StaticResource Muted}" Margin="0,8,0,0" TextWrapping="Wrap">
-                            Caricamento informazioni sulle lingue…
+                            Caricamento informazioni sulle lingueâ€¦
                         </TextBlock>
                     </StackPanel>
                 </Border>
@@ -161,7 +161,7 @@
                             <TextBox x:Name="BackgroundColorBox" Grid.Row="1" Grid.Column="1" Text="{Binding BackgroundColor, UpdateSourceTrigger=PropertyChanged}" Margin="0,11,0,0" />
                         </Grid>
 
-                        <TextBlock Text="Opacità sfondo" Style="{StaticResource Muted}" Margin="0,12,0,0" />
+                        <TextBlock Text="OpacitÃ  sfondo" Style="{StaticResource Muted}" Margin="0,12,0,0" />
                         <DockPanel>
                             <Slider Minimum="0" Maximum="1" SmallChange="0.05" LargeChange="0.1"
                                     Value="{Binding BackgroundOpacity}" Width="360" VerticalAlignment="Center" />
@@ -181,7 +181,7 @@
                                     Value="{Binding UpdateIntervalMs}" Width="360" VerticalAlignment="Center" />
                             <TextBlock Text="{Binding UpdateIntervalMs, StringFormat={}{0} ms}" Margin="12,0,0,0" VerticalAlignment="Center" />
                         </DockPanel>
-                        <TextBlock Text="Sensibilità OCR" Style="{StaticResource Muted}" Margin="0,12,0,0" />
+                        <TextBlock Text="SensibilitÃ  OCR" Style="{StaticResource Muted}" Margin="0,12,0,0" />
                         <DockPanel>
                             <Slider Minimum="0" Maximum="100" SmallChange="1" LargeChange="10"
                                     Value="{Binding OcrSensitivity}" Width="360" VerticalAlignment="Center" />
@@ -194,7 +194,7 @@
                             <TextBlock Text="{Binding OcrUpscalePercent, StringFormat={}{0}%}" Margin="12,0,0,0" VerticalAlignment="Center" />
                         </DockPanel>
 
-                        <CheckBox Content="Usa area sottotitoli manuale (valori relativi 0–1)"
+                        <CheckBox Content="Usa area sottotitoli manuale (valori relativi 0â€“1)"
                                   IsChecked="{Binding UseManualSubtitleRegion}" Margin="0,12,0,4" />
                         <Grid Margin="0,4,0,0">
                             <Grid.ColumnDefinitions>
@@ -212,7 +212,7 @@
                         <TextBlock Text="Percorso glossario (testo .txt, una voce per riga)" Style="{StaticResource Muted}" Margin="0,12,0,4" />
                         <DockPanel>
                             <TextBox Text="{Binding GlossaryPath, UpdateSourceTrigger=PropertyChanged}" DockPanel.Dock="Left" />
-                            <Button Content="Sfoglia…" Click="BrowseGlossary_Click" Margin="8,0,0,0" />
+                            <Button Content="Sfogliaâ€¦" Click="BrowseGlossary_Click" Margin="8,0,0,0" />
                         </DockPanel>
                     </StackPanel>
                 </Border>
@@ -229,10 +229,10 @@
                         <RadioButton x:Name="SelectionSourceRadio" GroupName="SettingsCaptureSource" Content="Solo riquadri selezionati"
                                      IsChecked="{Binding SelectedCaptureSource, Converter={StaticResource EnumEqual}, ConverterParameter={x:Static models:CaptureSourceKind.Selection}}" />
                         <TextBlock Style="{StaticResource Muted}" Margin="0,4,0,8" TextWrapping="Wrap">
-                            Le tre modalità sono alternative: schermo e finestra leggono l'area sottotitoli automatica,
-                            mentre “Solo riquadri” legge esclusivamente le aree definite qui sotto.
+                            Le tre modalitÃ  sono alternative: schermo e finestra leggono l'area sottotitoli automatica,
+                            mentre â€œSolo riquadriâ€ legge esclusivamente le aree definite qui sotto.
                         </TextBlock>
-                        <CheckBox Content="Abilita i tasti rapidi globali (F1–F12)"
+                        <CheckBox Content="Abilita i tasti rapidi globali (F1â€“F12)"
                                   IsChecked="{Binding HotkeysEnabled}" Margin="0,0,0,8" />
 
                         <TextBlock Text="Numero di riquadri (4 o 6 consigliati)" Style="{StaticResource Muted}" />
@@ -262,7 +262,7 @@
                                                 <Button Content="Disattiva selezione" Click="RemoveRegionSetting_Click"
                                                         ToolTip="La selezione resta salvata; usi ELIMINA SELEZIONE nel pannello per rimuoverla"
                                                         Margin="0,0,8,0" DockPanel.Dock="Right" />
-                                                <Button Content="Seleziona con il mouse…" Click="SelectRegionSetting_Click"
+                                                <Button Content="Seleziona con il mouseâ€¦" Click="SelectRegionSetting_Click"
                                                         HorizontalAlignment="Left" />
                                             </DockPanel>
                                         </StackPanel>
@@ -289,7 +289,7 @@
                                     Value="{Binding VoiceVolume}" Width="360" VerticalAlignment="Center" />
                             <TextBlock Text="{Binding VoiceVolume, StringFormat={}{0}%}" Margin="12,0,0,0" VerticalAlignment="Center" />
                         </DockPanel>
-                        <TextBlock Text="Velocità della voce" Style="{StaticResource Muted}" Margin="0,10,0,4" />
+                        <TextBlock Text="VelocitÃ  della voce" Style="{StaticResource Muted}" Margin="0,10,0,4" />
                         <DockPanel>
                             <Slider Minimum="50" Maximum="200" SmallChange="5" LargeChange="25"
                                     Value="{Binding VoiceRate}" Width="360" VerticalAlignment="Center" />
@@ -353,7 +353,7 @@
                         <TextBlock Text="Token GitHub (solo per release private)" Style="{StaticResource Muted}"
                                    Margin="0,10,0,4" />
                         <DockPanel>
-                            <PasswordBox x:Name="GitHubTokenBox" PasswordChar="●" Width="360"
+                            <PasswordBox x:Name="GitHubTokenBox" PasswordChar="â—" Width="360"
                                          VerticalAlignment="Center"
                                          ToolTip="Token personale con permesso di lettura del repository. Serve solo per release private." />
                             <CheckBox x:Name="ShowGitHubTokenCheck" Content="Mostra" Margin="8,0,0,0"
@@ -363,15 +363,15 @@
                                     Margin="0,10,0,4" />
                         <TextBox x:Name="UpdateManifestUrlBox" Width="520" HorizontalAlignment="Left"
                                  Text="{Binding UpdateManifestUrl, UpdateSourceTrigger=PropertyChanged}"
-                                 ToolTip="HTTPS di un manifest custom. Vuoto = si usa l'asset della release GitHub. La variabile GITUPDATER_MANIFEST_URL ha la priorità." />
+                                 ToolTip="HTTPS di un manifest custom. Vuoto = si usa l'asset della release GitHub. La variabile GITUPDATER_MANIFEST_URL ha la prioritÃ ." />
                         <TextBlock Style="{StaticResource Muted}" Margin="0,8,0,0" TextWrapping="Wrap">
                             La traduzione resta locale. Solo il controllo aggiornamenti contatta GitHub Releases;
-                            se la rete non è disponibile l'app continua a funzionare. Il token, se inserito, resta
+                            se la rete non Ã¨ disponibile l'app continua a funzionare. Il token, se inserito, resta
                             nel tuo profilo Windows e non viene mai incluso negli asset pubblicati. La variabile
-                            GITHUB_TOKEN, se presente, ha la priorità su questo campo. Una bozza privata non è
+                            GITHUB_TOKEN, se presente, ha la prioritÃ  su questo campo. Una bozza privata non Ã¨
                             rilevata dall'aggiornamento automatico: per scaricare da solo serve una release pubblicata.
                             Con un manifest l'app confronta gli hash locali e scarica solo i file cambiati nella
-                            stessa cartella; se il manifest non c'è usa comunque il pacchetto completo.
+                            stessa cartella; se il manifest non c'Ã¨ usa comunque il pacchetto completo.
                         </TextBlock>
                     </StackPanel>
                 </Border>
@@ -389,26 +389,9 @@
                                  Text="{Binding ArgosPackagesDirectory, UpdateSourceTrigger=PropertyChanged}"
                                  ToolTip="Vuoto = cartella Models della portable o cartella predefinita di Argos Translate" />
                         <TextBlock Style="{StaticResource Muted}" Margin="0,8,0,0" TextWrapping="Wrap">
-                            Il pulsante INSTALLA TUTTE LE LINGUE usa l'indice e i download di Argos Translate già
+                            Il pulsante INSTALLA TUTTE LE LINGUE usa l'indice e i download di Argos Translate giÃ 
                             impiegati dall'installer: installa solo le 50 coppie locali mancanti, non inventa URL
-                            né pacchetti, e non ripete quelle già riuscite in caso di Riprova fallimenti.
-                        </TextBlock>
-                    </StackPanel>
-                </Border>
-
-                <Border Style="{StaticResource Card}" Margin="0,0,0,12">
-                    <StackPanel>
-                        <TextBlock Text="ASSISTENZA" Style="{StaticResource SubHeading}" />
-                        <TextBlock Text="Server assistenza condiviso (facoltativo)" Style="{StaticResource Muted}"
-                                   Margin="0,8,0,4" />
-                        <TextBox x:Name="SupportServerUrlBox" Width="520" HorizontalAlignment="Left"
-                                 Text="{Binding SupportServerUrl, UpdateSourceTrigger=PropertyChanged}"
-                                 ToolTip="Es. https://assistenza.example.it — vuoto = solo servizio locale e file .gtiticket." />
-                        <TextBlock Style="{StaticResource Muted}" Margin="0,8,0,0" TextWrapping="Wrap">
-                            Vuoto: la Chat Assistenza resta su questo PC. Per far arrivare una richiesta al supporto
-                            su un altro PC, esportala come file .gtiticket e inviala all'amministratore (o importa il
-                            file ricevuto). Con un indirizzo configurato, utente e amministratore usano lo stesso
-                            server condiviso. La variabile GTIT_SUPPORT_SERVER ha la priorità su questo campo.
+                            nÃ© pacchetti, e non ripete quelle giÃ  riuscite in caso di Riprova fallimenti.
                         </TextBlock>
                     </StackPanel>
                 </Border>
@@ -435,14 +418,14 @@
                 <Border Style="{StaticResource Card}">
                     <StackPanel>
                         <TextBlock Text="SCHERMO INTERO ESCLUSIVO" Style="{StaticResource SubHeading}" />
-                        <CheckBox Content="Avvisa quando viene rilevata la modalità schermo intero esclusivo"
+                        <CheckBox Content="Avvisa quando viene rilevata la modalitÃ  schermo intero esclusivo"
                                   IsChecked="{Binding WarnOnExclusiveFullscreen}" />
                         <TextBlock Text="Fallback per schermo intero esclusivo (non usato con la finestra di gioco)"
                                    Style="{StaticResource Muted}" Margin="0,10,0,4" />
                         <ComboBox x:Name="OverlayFallbackCombo" DisplayMemberPath="Label"
                                   SelectedValuePath="Value" SelectedValue="{Binding OverlayFallback}" />
                         <TextBlock Style="{StaticResource Muted}" Margin="0,8,0,0">
-                            In schermo intero esclusivo una finestra normale non può essere composta sopra il gioco.
+                            In schermo intero esclusivo una finestra normale non puÃ² essere composta sopra il gioco.
                             Il fallback consigliato usa un monitor secondario; se l'overlay resta coperto,
                             puoi attivare anche la lettura vocale. <Run FontWeight="SemiBold"
                             Text="Solo voce nasconde il riquadro" />: scegli Solo avviso se vuoi continuare a vedere le traduzioni.
