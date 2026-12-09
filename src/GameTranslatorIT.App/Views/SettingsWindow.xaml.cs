@@ -6,6 +6,7 @@ using System.Windows.Media;
 using GameTranslatorIT.App.Services;
 using GameTranslatorIT.Core.Models;
 using GameTranslatorIT.Tts;
+using Windows.Media.SpeechSynthesis;
 using Microsoft.Win32;
 
 namespace GameTranslatorIT.App.Views;
@@ -16,6 +17,10 @@ public partial class SettingsWindow : Window
     private readonly Func<ScreenRect>? _captureAreaProvider;
     private readonly Action<AudioOutputDevice>? _onDeviceChosen;
     private IReadOnlyList<AudioOutputDevice> _allAudioDevices = Array.Empty<AudioOutputDevice>();
+    private IReadOnlyList<SpeechVoice> _allVoices = Array.Empty<SpeechVoice>();
+    private readonly ItalianSpeechService _previewSpeech = new();
+    private CancellationTokenSource? _previewCts;
+    private bool _previewing;
 
     public SettingsWindow(AppSettings settings, Func<ScreenRect>? captureAreaProvider = null,
         Action<AudioOutputDevice>? onDeviceChosen = null)
@@ -59,12 +64,23 @@ public partial class SettingsWindow : Window
         OverlayFallbackCombo.SelectedValue = settings.OverlayFallback;
         RegionCountCombo.ItemsSource = Enumerable.Range(1, 12).ToArray();
 
-        var voices = ItalianSpeechService.GetInstalledVoices();
-        TtsVoiceCombo.ItemsSource = voices;
-        TtsVoiceCombo.SelectedItem = voices.FirstOrDefault(v =>
-                                         string.Equals(v.Name, settings.TtsVoiceName, StringComparison.OrdinalIgnoreCase))
-                                     ?? voices.FirstOrDefault(v => v.Language.StartsWith("it", StringComparison.OrdinalIgnoreCase))
-                                     ?? voices.FirstOrDefault();
+        _allVoices = ItalianSpeechService.GetInstalledVoices();
+        VoiceFilterCombo.ItemsSource = BuildVoiceFilters(_allVoices);
+        VoiceFilterCombo.SelectedIndex = 0;
+        VoiceSpeedPresetCombo.ItemsSource = new[]
+        {
+            new NamedOption("VerySlow", "Molto lenta"),
+            new NamedOption("Slow", "Lenta"),
+            new NamedOption("Normal", "Normale"),
+            new NamedOption("Fast", "Veloce"),
+            new NamedOption("VeryFast", "Molto veloce"),
+            new NamedOption("Custom", "Personalizzata")
+        };
+        SelectNamedOption(VoiceSpeedPresetCombo, settings.VoiceSpeedPreset, "Normal");
+        VoiceStyleCombo.ItemsSource = BuildStyleOptions();
+        SelectNamedOption(VoiceStyleCombo, settings.VoiceStyle, "Default");
+        ApplyVoiceFilter(selectSaved: true);
+        UpdateVoiceCapabilityInfo();
 
         _ = LoadLanguagesAsync(ocrTags);
         _ = LoadAudioDevicesAsync();
@@ -118,6 +134,222 @@ public partial class SettingsWindow : Window
     private void ActiveAudioFilter_Changed(object sender, RoutedEventArgs e)
     {
         if (sender is CheckBox { IsLoaded: true }) ApplyAudioDeviceFilter();
+    }
+
+    private sealed record NamedOption(string Value, string Label)
+    {
+        public override string ToString() => Label;
+    }
+
+    private static IReadOnlyList<NamedOption> BuildVoiceFilters(IReadOnlyList<SpeechVoice> voices)
+    {
+        var list = new List<NamedOption>
+        {
+            new("All", "Tutte le voci"),
+        };
+        if (voices.Any(v => v.Gender == VoiceGender.Female)) list.Add(new("Female", "Femminile"));
+        if (voices.Any(v => v.Gender == VoiceGender.Male)) list.Add(new("Male", "Maschile"));
+        // "Natural/Neural" can only be labeled from real name metadata.
+        if (voices.Any(IsNaturalVoice)) list.Add(new("Natural", "Naturali (nome contiene Natural/Neural)"));
+        // Style-like presets: only expose when we can map honestly; otherwise keep as speed/behavior presets.
+        list.Add(new("Calm", "Calma (preset velocit?)"));
+        list.Add(new("Energetic", "Energica (preset velocit?)"));
+        list.Add(new("Clear", "Chiara (preset velocit?)"));
+        list.Add(new("Fast", "Veloce (preset velocit?)"));
+        list.Add(new("Slow", "Lenta (preset velocit?)"));
+        // Language groups
+        foreach (var lang in voices.Select(v => v.Language).Where(l => !string.IsNullOrWhiteSpace(l)).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(l => l))
+        {
+            string label;
+            try { label = $"Lingua: {System.Globalization.CultureInfo.GetCultureInfo(lang).DisplayName} ({lang})"; }
+            catch { label = $"Lingua: {lang}"; }
+            list.Add(new($"Lang:{lang}", label));
+        }
+        return list;
+    }
+
+    private static bool IsNaturalVoice(SpeechVoice v)
+    {
+        var n = (v.Name ?? string.Empty);
+        return n.Contains("Natural", StringComparison.OrdinalIgnoreCase)
+            || n.Contains("Neural", StringComparison.OrdinalIgnoreCase)
+            || n.Contains("Online", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static IReadOnlyList<NamedOption> BuildStyleOptions()
+    {
+        var styles = new List<NamedOption> { new("Default", "Predefinito") };
+        foreach (var s in ItalianSpeechService.AvailableStyles)
+        {
+            if (string.Equals(s, "Default", StringComparison.OrdinalIgnoreCase)) continue;
+            styles.Add(new(s, s));
+        }
+        return styles;
+    }
+
+    private static void SelectNamedOption(ComboBox combo, string? value, string fallback)
+    {
+        var items = combo.ItemsSource as IEnumerable<NamedOption> ?? combo.Items.OfType<NamedOption>();
+        combo.SelectedItem = items.FirstOrDefault(i => string.Equals(i.Value, value, StringComparison.OrdinalIgnoreCase))
+                             ?? items.FirstOrDefault(i => string.Equals(i.Value, fallback, StringComparison.OrdinalIgnoreCase))
+                             ?? items.FirstOrDefault();
+    }
+
+    private string? SelectedVoiceFilter => (VoiceFilterCombo.SelectedItem as NamedOption)?.Value;
+
+    private void ApplyVoiceFilter(bool selectSaved)
+    {
+        var filter = SelectedVoiceFilter ?? "All";
+        IEnumerable<SpeechVoice> filtered = _allVoices;
+        if (filter == "Female") filtered = filtered.Where(v => v.Gender == VoiceGender.Female);
+        else if (filter == "Male") filtered = filtered.Where(v => v.Gender == VoiceGender.Male);
+        else if (filter == "Natural") filtered = filtered.Where(IsNaturalVoice);
+        else if (filter.StartsWith("Lang:", StringComparison.OrdinalIgnoreCase))
+        {
+            var lang = filter.Substring(5);
+            filtered = filtered.Where(v => string.Equals(v.Language, lang, StringComparison.OrdinalIgnoreCase));
+        }
+        // Calm/Energetic/Clear/Fast/Slow are behavior presets, not voice metadata filters.
+        var list = filtered.ToList();
+        if (list.Count == 0) list = _allVoices.ToList();
+        TtsVoiceCombo.ItemsSource = list;
+
+        var targetName = selectSaved ? _settings.TtsVoiceName : (TtsVoiceCombo.SelectedItem as SpeechVoice)?.Name;
+        TtsVoiceCombo.SelectedItem = list.FirstOrDefault(v => string.Equals(v.Name, targetName, StringComparison.OrdinalIgnoreCase))
+                                     ?? list.FirstOrDefault(v => v.Language.StartsWith("it", StringComparison.OrdinalIgnoreCase))
+                                     ?? list.FirstOrDefault();
+        UpdateVoiceCapabilityInfo();
+    }
+
+    private void VoiceFilter_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (!IsLoaded) return;
+        var filter = SelectedVoiceFilter ?? "All";
+        // Map behavior presets to real speed settings (honest labels).
+        switch (filter)
+        {
+            case "Calm": _settings.VoiceSpeedPreset = "Slow"; _settings.VoiceRate = 85; _settings.VoicePitch = -5; SelectNamedOption(VoiceSpeedPresetCombo, "Slow", "Normal"); break;
+            case "Energetic": _settings.VoiceSpeedPreset = "Fast"; _settings.VoiceRate = 130; _settings.VoicePitch = 4; SelectNamedOption(VoiceSpeedPresetCombo, "Fast", "Normal"); break;
+            case "Clear": _settings.VoiceSpeedPreset = "Normal"; _settings.VoiceRate = 95; _settings.VoicePitch = 0; SelectNamedOption(VoiceSpeedPresetCombo, "Normal", "Normal"); break;
+            case "Fast": _settings.VoiceSpeedPreset = "Fast"; _settings.VoiceRate = VoiceSpeedPresets.ToRate("Fast"); SelectNamedOption(VoiceSpeedPresetCombo, "Fast", "Normal"); break;
+            case "Slow": _settings.VoiceSpeedPreset = "Slow"; _settings.VoiceRate = VoiceSpeedPresets.ToRate("Slow"); SelectNamedOption(VoiceSpeedPresetCombo, "Slow", "Normal"); break;
+        }
+        ApplyVoiceFilter(selectSaved: false);
+    }
+
+    private void TtsVoiceCombo_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (!IsLoaded) return;
+        UpdateVoiceCapabilityInfo();
+    }
+
+    private void VoiceSpeedPreset_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (!IsLoaded) return;
+        var preset = (VoiceSpeedPresetCombo.SelectedItem as NamedOption)?.Value ?? "Normal";
+        _settings.VoiceSpeedPreset = preset;
+        if (!string.Equals(preset, "Custom", StringComparison.OrdinalIgnoreCase))
+        {
+            _settings.VoiceRate = VoiceSpeedPresets.ToRate(preset);
+            VoiceRateSlider.Value = _settings.VoiceRate;
+        }
+    }
+
+    private void VoiceRateSlider_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (!IsLoaded) return;
+        // manual slider move => custom
+        _settings.VoiceSpeedPreset = "Custom";
+        SelectNamedOption(VoiceSpeedPresetCombo, "Custom", "Custom");
+    }
+
+    private void UpdateVoiceCapabilityInfo()
+    {
+        var voice = TtsVoiceCombo.SelectedItem as SpeechVoice;
+        if (voice is null)
+        {
+            VoiceInfoText.Text = "Nessuna voce di sistema trovata. Installa una voce in Windows (Impostazioni > Ora e lingua > Voce / Sintesi vocale).";
+        }
+        else
+        {
+            var natural = IsNaturalVoice(voice) ? " | nome indica voce Natural/Neural" : "";
+            VoiceInfoText.Text = $"Voce: {voice.Name} | Lingua: {voice.LanguageName} ({voice.Language}) | Genere: {voice.GenderLabel}{natural}";
+        }
+
+        PitchSupportText.Text = ItalianSpeechService.SupportsPitch
+            ? "Tono supportato dal motore Windows (SSML prosody pitch)."
+            : "Tono non supportato da questo motore: impostazione ignorata.";
+        VoicePitchSlider.IsEnabled = ItalianSpeechService.SupportsPitch;
+
+        var styles = ItalianSpeechService.AvailableStyles;
+        VoiceStyleCombo.IsEnabled = styles.Count > 1;
+        StyleSupportText.Text = styles.Count > 1
+            ? "Stili supportati dal motore selezionato."
+            : "Il motore Windows.Media.SpeechSynthesis usato dall'app non espone stili voce selezionabili; verr? usata la voce naturale predefinita.";
+    }
+
+    private async void TestVoice_Click(object sender, RoutedEventArgs e)
+    {
+        if (_previewing) return;
+        var voice = TtsVoiceCombo.SelectedItem as SpeechVoice;
+        if (voice is null)
+        {
+            MessageBox.Show(this, "Seleziona una voce.", "Prova voce", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        _previewing = true;
+        TestVoiceButton.IsEnabled = false;
+        StopVoiceButton.IsEnabled = true;
+        _previewCts?.Cancel();
+        _previewCts?.Dispose();
+        _previewCts = new CancellationTokenSource();
+        try
+        {
+            _settings.TtsVoiceName = voice.Name;
+            _settings.VoiceStyle = (VoiceStyleCombo.SelectedItem as NamedOption)?.Value ?? "Default";
+            _settings.VoiceSpeedPreset = (VoiceSpeedPresetCombo.SelectedItem as NamedOption)?.Value ?? "Normal";
+
+            // Use selected output from settings.
+            var selectedOutput = AudioOutputCombo.SelectedItem as AudioOutputDevice;
+            _previewSpeech.SetOutputDevice(selectedOutput?.Device);
+            _previewSpeech.SetPlayOnAllDevices(_settings.PlayOnAllAudioDevices);
+            _previewSpeech.SetVoice(voice.Name);
+
+            var sample = BuildSampleForLanguage(voice.Language, _settings.TargetLanguage);
+            await _previewSpeech.SpeakAsync(new SpeechRequest(
+                sample, _settings.VoiceVolume, _settings.VoiceRate, _settings.VoicePitch, _settings.VoiceStyle),
+                _previewCts.Token);
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, "Prova voce non riuscita: " + ex.Message, "Prova voce", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            _previewing = false;
+            TestVoiceButton.IsEnabled = true;
+            StopVoiceButton.IsEnabled = true;
+        }
+    }
+
+    private void StopVoice_Click(object sender, RoutedEventArgs e)
+    {
+        _previewCts?.Cancel();
+        _previewSpeech.Stop();
+    }
+
+    private static string BuildSampleForLanguage(string? voiceLanguage, string? targetLanguage)
+    {
+        var lang = (voiceLanguage ?? targetLanguage ?? "").ToLowerInvariant();
+        if (lang.StartsWith("it")) return "Questa ? una prova della voce selezionata per i sottotitoli tradotti.";
+        if (lang.StartsWith("en")) return "This is a test of the selected voice for translated subtitles.";
+        if (lang.StartsWith("es")) return "Esta es una prueba de la voz seleccionada para los subt?tulos traducidos.";
+        if (lang.StartsWith("fr")) return "Ceci est un test de la voix s?lectionn?e pour les sous-titres traduits.";
+        if (lang.StartsWith("de")) return "Dies ist ein Test der ausgew?hlten Stimme f?r ?bersetzte Untertitel.";
+        if (lang.StartsWith("pt")) return "Este ? um teste da voz selecionada para as legendas traduzidas.";
+        return "This is a voice preview test for translated subtitles.";
     }
 
     private void SelectRegionSetting_Click(object sender, RoutedEventArgs e)
@@ -339,6 +571,14 @@ public partial class SettingsWindow : Window
             _settings.GlossaryPath = dialog.FileName;
     }
 
+    protected override void OnClosed(EventArgs e)
+    {
+        _previewCts?.Cancel();
+        _previewSpeech.Dispose();
+        _previewCts?.Dispose();
+        base.OnClosed(e);
+    }
+
     private void Cancel_Click(object sender, RoutedEventArgs e)
     {
         // ShowDialog restituisce null/false quando DialogResult non è stato impostato:
@@ -391,6 +631,9 @@ public partial class SettingsWindow : Window
         _settings.OcrSensitivity = Math.Clamp(_settings.OcrSensitivity, 0, 100);
         _settings.VoiceVolume = Math.Clamp(_settings.VoiceVolume, 0, 100);
         _settings.VoiceRate = Math.Clamp(_settings.VoiceRate, 50, 200);
+        _settings.VoicePitch = Math.Clamp(_settings.VoicePitch, -50, 50);
+        _settings.VoiceSpeedPreset = (VoiceSpeedPresetCombo.SelectedItem as NamedOption)?.Value ?? _settings.VoiceSpeedPreset ?? "Normal";
+        _settings.VoiceStyle = (VoiceStyleCombo.SelectedItem as NamedOption)?.Value ?? _settings.VoiceStyle ?? "Default";
         _settings.SystemVolume = Math.Clamp(_settings.SystemVolume, 0, 100);
         _settings.MicrophoneVolume = Math.Clamp(_settings.MicrophoneVolume, 0, 100);
         _settings.TranslationTimeoutMs = Math.Clamp(_settings.TranslationTimeoutMs, 500, 30000);

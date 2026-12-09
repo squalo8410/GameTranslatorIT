@@ -1,4 +1,5 @@
-using System.IO;
+﻿using System.Globalization;
+using System.Text;
 using Windows.Devices.Enumeration;
 using Windows.Media.Audio;
 using Windows.Media.Core;
@@ -8,11 +9,45 @@ using Windows.Storage.Streams;
 
 namespace GameTranslatorIT.Tts;
 
-/// <summary>Voice installata in Windows, selezionabile dall'interfaccia.</summary>
-public sealed record SpeechVoice(string Name, string Language)
+/// <summary>Voce installata in Windows, selezionabile dall'interfaccia.</summary>
+public sealed record SpeechVoice(string Name, string Language, VoiceGender Gender)
 {
     public string DisplayName => string.IsNullOrWhiteSpace(Language) ? Name : $"{Name} ({Language})";
+    public string LanguageName
+    {
+        get
+        {
+            try { return CultureInfo.GetCultureInfo(Language).DisplayName; }
+            catch { return Language; }
+        }
+    }
+    public string GenderLabel => Gender switch
+    {
+        VoiceGender.Female => "Femminile",
+        VoiceGender.Male => "Maschile",
+        _ => "Non specificato"
+    };
     public override string ToString() => DisplayName;
+}
+
+public sealed record SpeechRequest(
+    string Text,
+    int Volume,
+    int Rate,
+    int Pitch = 0,
+    string? Style = null);
+
+public static class VoiceSpeedPresets
+{
+    public static int ToRate(string? preset) => preset switch
+    {
+        "VerySlow" => 65,
+        "Slow" => 80,
+        "Normal" => 100,
+        "Fast" => 125,
+        "VeryFast" => 150,
+        _ => 100
+    };
 }
 
 /// <summary>
@@ -29,6 +64,7 @@ public sealed class ItalianSpeechService : IDisposable
         public required AudioDeviceOutputNode Output { get; init; }
         public MediaSourceAudioInputNode? SourceNode { get; set; }
         public MediaSource? MediaSource { get; set; }
+        public TaskCompletionSource<bool>? Completion { get; set; }
 
         public void DisposePlayback()
         {
@@ -36,6 +72,8 @@ public sealed class ItalianSpeechService : IDisposable
             SourceNode = null;
             MediaSource?.Dispose();
             MediaSource = null;
+            Completion?.TrySetResult(true);
+            Completion = null;
         }
 
         public void Dispose()
@@ -51,21 +89,27 @@ public sealed class ItalianSpeechService : IDisposable
     private DeviceInformation? _outputDevice;
     private bool _playOnAllDevices;
     private bool _disposed;
+    private CancellationTokenSource? _playbackCts;
 
     /// <summary>Voce selezionata, se presente nel sistema.</summary>
     public string? VoiceName { get; private set; }
 
-    /// <summary>Dispositivo di uscita usato quando non è attiva la riproduzione multipla.</summary>
+    /// <summary>Dispositivo di uscita usato quando non e attiva la riproduzione multipla.</summary>
     public string? OutputDeviceName => _outputDevice?.Name;
 
-    /// <summary>Tutte le voci installate in Windows, non solo quelle italiane.</summary>
+    public static bool SupportsPitch => true;
+    public static bool SupportsStyle => false; // Windows.Media.SpeechSynthesis non espone stili per voce.
+    public static IReadOnlyList<string> AvailableStyles { get; } = new[] { "Default" };
+
+    /// <summary>Tutte le voci installate in Windows.</summary>
     public static IReadOnlyList<SpeechVoice> GetInstalledVoices()
     {
         try
         {
             return SpeechSynthesizer.AllVoices
-                .Select(v => new SpeechVoice(v.DisplayName, v.Language))
-                .OrderBy(v => v.DisplayName, StringComparer.OrdinalIgnoreCase)
+                .Select(v => new SpeechVoice(v.DisplayName, v.Language, v.Gender))
+                .OrderBy(v => v.LanguageName, StringComparer.CurrentCultureIgnoreCase)
+                .ThenBy(v => v.DisplayName, StringComparer.CurrentCultureIgnoreCase)
                 .ToList();
         }
         catch
@@ -110,19 +154,11 @@ public sealed class ItalianSpeechService : IDisposable
     {
         try
         {
-            var italianVoices = GetInstalledVoices()
-                .Where(v => v.Language.StartsWith("it", StringComparison.OrdinalIgnoreCase))
-                .ToList();
-
-            if (italianVoices.Count == 0)
-            {
-                var first = GetInstalledVoices().FirstOrDefault();
-                VoiceName = first?.Name;
-                return first is not null;
-            }
-
-            VoiceName = italianVoices[0].Name;
-            return true;
+            var voices = GetInstalledVoices();
+            var italian = voices.FirstOrDefault(v => v.Language.StartsWith("it", StringComparison.OrdinalIgnoreCase));
+            var first = italian ?? voices.FirstOrDefault();
+            VoiceName = first?.Name;
+            return first is not null;
         }
         catch
         {
@@ -130,11 +166,14 @@ public sealed class ItalianSpeechService : IDisposable
         }
     }
 
-    /// <summary>Legge il testo a voce alta. Una nuova frase interrompe la precedente.</summary>
-    public async Task SpeakAsync(string text, int volume, int rate)
+    public Task SpeakAsync(string text, int volume, int rate)
+        => SpeakAsync(new SpeechRequest(text, volume, rate), CancellationToken.None);
+
+    /// <summary>Legge il testo a voce alta.</summary>
+    public async Task SpeakAsync(SpeechRequest request, CancellationToken cancellationToken = default)
     {
         if (_disposed) throw new ObjectDisposedException(nameof(ItalianSpeechService));
-        var clean = NormalizeText(text);
+        var clean = NormalizeText(request.Text);
         if (string.IsNullOrWhiteSpace(clean)) return;
         if (VoiceName is null && !Initialize())
             throw new InvalidOperationException("Nessuna voce installata in Windows.");
@@ -149,36 +188,32 @@ public sealed class ItalianSpeechService : IDisposable
         var targets = await ResolveTargetsAsync().ConfigureAwait(false);
         StopPlayback();
 
-        // Sintesi una sola volta, poi si riusa l'audio per ogni uscita attiva.
         byte[] audioBytes;
+        var speakingRate = Math.Clamp((request.Rate / 100.0) * 0.92, 0.5, 2.0);
+        var pitch = Math.Clamp(request.Pitch, -50, 50);
         using (var synthesizer = new SpeechSynthesizer())
         {
             if (voice is not null) synthesizer.Voice = voice;
-            synthesizer.Options.AudioVolume = Math.Clamp(volume / 100.0, 0, 1);
-            // Leggermente più lento del valore grezzo: rende la lettura più chiara.
-            var speakingRate = Math.Clamp((rate / 100.0) * 0.92, 0.5, 1.5);
+            synthesizer.Options.AudioVolume = Math.Clamp(request.Volume / 100.0, 0, 1);
             synthesizer.Options.SpeakingRate = speakingRate;
             synthesizer.Options.AudioPitch = 1.0;
 
-            var ssml = BuildSsml(clean, voice?.Language, speakingRate);
+            var ssml = BuildSsml(clean, voice?.Language ?? voiceInfo?.Language, speakingRate, pitch);
             SpeechSynthesisStream stream;
-            try
-            {
-                stream = await synthesizer.SynthesizeSsmlToStreamAsync(ssml);
-            }
-            catch
-            {
-                stream = await synthesizer.SynthesizeTextToStreamAsync(clean);
-            }
+            try { stream = await synthesizer.SynthesizeSsmlToStreamAsync(ssml); }
+            catch { stream = await synthesizer.SynthesizeTextToStreamAsync(clean); }
 
             using (stream)
                 audioBytes = await ReadAllBytesAsync(stream).ConfigureAwait(false);
         }
 
-        var created = 0;
+        var created = new List<Task>();
         string? lastError = null;
+        _playbackCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var ct = _playbackCts.Token;
         foreach (var device in targets)
         {
+            ct.ThrowIfCancellationRequested();
             try
             {
                 var target = await GetOrCreateTargetAsync(device).ConfigureAwait(false);
@@ -194,9 +229,12 @@ public sealed class ItalianSpeechService : IDisposable
                 target.DisposePlayback();
                 target.MediaSource = mediaSource;
                 target.SourceNode = inputResult.Node;
+                var tcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                target.Completion = tcs;
+                target.SourceNode.MediaSourceCompleted += (_, _) => tcs.TrySetResult(true);
                 target.SourceNode.AddOutgoingConnection(target.Output);
                 target.Graph.Start();
-                created++;
+                created.Add(tcs.Task);
             }
             catch (Exception ex)
             {
@@ -204,9 +242,12 @@ public sealed class ItalianSpeechService : IDisposable
             }
         }
 
-        if (created == 0)
+        if (created.Count == 0)
             throw new InvalidOperationException(lastError
                 ?? "Nessun dispositivo di uscita audio disponibile per la voce.");
+
+        using (ct.Register(StopPlayback))
+            await Task.WhenAll(created).ConfigureAwait(false);
     }
 
     private static string NormalizeText(string text)
@@ -214,22 +255,21 @@ public sealed class ItalianSpeechService : IDisposable
         var clean = text.Replace('\r', ' ').Replace('\n', ' ').Trim();
         while (clean.Contains("  ", StringComparison.Ordinal))
             clean = clean.Replace("  ", " ", StringComparison.Ordinal);
-        // Piccole pause aiutano la scansione senza cambiare il significato.
-        clean = clean.Replace("...", "…")
-            .Replace("…", ", ")
-            .Replace(":", ", ")
-            .Replace(";", ", ");
+        clean = clean.Replace("...", ", ").Replace(":", ", ").Replace(";", ", ");
         return clean.Trim();
     }
 
-    private static string BuildSsml(string text, string? language, double rate)
+    private static string BuildSsml(string text, string? language, double rate, int pitch)
     {
         var lang = string.IsNullOrWhiteSpace(language) ? "it-IT" : language;
         var escaped = System.Security.SecurityElement.Escape(text) ?? string.Empty;
-        var ratePercent = Math.Clamp((int)Math.Round((rate - 1.0) * 100), -30, 20);
+        var ratePercent = Math.Clamp((int)Math.Round((rate - 1.0) * 100), -40, 60);
         var rateAttr = ratePercent == 0 ? "0%" : $"{ratePercent:+0;-0}%";
-        return $"<speak version='1.0' xml:lang='{lang}'><prosody rate='{rateAttr}' pitch='default'>{escaped}</prosody></speak>";
+        var pitchAttr = pitch == 0 ? "default" : $"{Math.Clamp(pitch, -50, 50):+0;-0}%";
+        return $"<speak version='1.0' xml:lang='{EscapeXml(lang)}'><prosody rate='{rateAttr}' pitch='{pitchAttr}'>{escaped}</prosody></speak>";
     }
+
+    private static string EscapeXml(string value) => System.Security.SecurityElement.Escape(value) ?? value;
 
     private static InMemoryRandomAccessStream CreateMemoryStream(byte[] bytes)
     {
@@ -259,7 +299,6 @@ public sealed class ItalianSpeechService : IDisposable
     private async Task<IReadOnlyList<DeviceInformation?>> ResolveTargetsAsync()
     {
         if (!_playOnAllDevices) return new DeviceInformation?[] { _outputDevice };
-
         try
         {
             var devices = await DeviceInformation.FindAllAsync(DeviceClass.AudioRender);
@@ -294,12 +333,7 @@ public sealed class ItalianSpeechService : IDisposable
             throw new InvalidOperationException($"Nodo audio di uscita non creato: {outputResult.Status}");
         }
 
-        var target = new OutputTarget
-        {
-            Key = key,
-            Graph = graph,
-            Output = outputResult.DeviceOutputNode
-        };
+        var target = new OutputTarget { Key = key, Graph = graph, Output = outputResult.DeviceOutputNode };
         lock (_gate)
         {
             if (_targets.TryGetValue(key, out var existing))
@@ -312,9 +346,9 @@ public sealed class ItalianSpeechService : IDisposable
         return target;
     }
 
-    /// <summary>Interrompe la frase in corso mantenendo i grafici audio pronti.</summary>
     private void StopPlayback()
     {
+        try { _playbackCts?.Cancel(); } catch { }
         lock (_gate)
         {
             foreach (var target in _targets.Values)
@@ -322,9 +356,9 @@ public sealed class ItalianSpeechService : IDisposable
         }
     }
 
-    /// <summary>Interrompe subito la frase in corso e rilascia i dispositivi audio.</summary>
     public void Stop()
     {
+        StopPlayback();
         lock (_gate)
         {
             foreach (var target in _targets.Values)
@@ -338,5 +372,6 @@ public sealed class ItalianSpeechService : IDisposable
         if (_disposed) return;
         _disposed = true;
         Stop();
+        _playbackCts?.Dispose();
     }
 }

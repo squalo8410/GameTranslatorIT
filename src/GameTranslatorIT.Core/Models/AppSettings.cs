@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -20,7 +20,7 @@ public sealed class AppSettings
 
     /// <summary>
     /// Lingua del riconoscitore OCR di Windows. Vuota = usa SourceLanguage, per
-    /// compatibilità con le impostazioni salvate prima del rilevamento automatico.
+    /// compatibilitÃ  con le impostazioni salvate prima del rilevamento automatico.
     /// </summary>
     public string OcrLanguage { get; set; } = string.Empty;
 
@@ -47,7 +47,7 @@ public sealed class AppSettings
 
     /// <summary>
     /// Sorgente scelta nella UI: schermo, finestra di gioco o riquadri.
-    /// È calcolata da CaptureMode + UseCaptureRegions e non viene serializzata.
+    /// Ãˆ calcolata da CaptureMode + UseCaptureRegions e non viene serializzata.
     /// </summary>
     [JsonIgnore]
     public CaptureSourceKind SelectedCaptureSource
@@ -85,7 +85,7 @@ public sealed class AppSettings
     public int SelectedWindowPid { get; set; }
     public string? SelectedWindowTitle { get; set; }
 
-    /// <summary>Rileva automaticamente la finestra in primo piano quando non c'è una scelta salvata.</summary>
+    /// <summary>Rileva automaticamente la finestra in primo piano quando non c'Ã¨ una scelta salvata.</summary>
     public bool AutoDetectGameWindow { get; set; } = true;
 
     public int SubtitleFontSize { get; set; } = 28;
@@ -95,7 +95,7 @@ public sealed class AppSettings
     public OverlayPosition OverlayPosition { get; set; } = OverlayPosition.SopraSottotitolo;
     public bool ShowOriginalAndTranslation { get; set; }
 
-    /// <summary>Geometria salvata quando l'overlay è in posizione personalizzata.</summary>
+    /// <summary>Geometria salvata quando l'overlay Ã¨ in posizione personalizzata.</summary>
     public double OverlayLeft { get; set; } = 996;
     public double OverlayTop { get; set; } = 24;
     public double OverlayWidth { get; set; } = 900;
@@ -135,8 +135,17 @@ public sealed class AppSettings
     /// <summary>Volume della voce tradotta (0-100).</summary>
     public int VoiceVolume { get; set; } = 80;
 
-    /// <summary>Velocità della voce tradotta (50-200%).</summary>
+    /// <summary>VelocitÃ  della voce tradotta (50-200%).</summary>
     public int VoiceRate { get; set; } = 100;
+
+    /// <summary>Preset velocita voce (VerySlow/Slow/Normal/Fast/VeryFast/Custom).</summary>
+    public string VoiceSpeedPreset { get; set; } = "Normal";
+
+    /// <summary>Tono voce (-50..+50, 0 = normale) se supportato dal motore.</summary>
+    public int VoicePitch { get; set; } = 0;
+
+    /// <summary>Stile voce richiesto (Natural/Calm/Energetic/Clear/Default) se supportato.</summary>
+    public string VoiceStyle { get; set; } = "Default";
 
     /// <summary>Volume di sistema Windows mostrato e modificato dall'app (0-100).</summary>
     public int SystemVolume { get; set; } = 80;
@@ -156,7 +165,7 @@ public sealed class AppSettings
     /// <summary>Nome della voce Windows usata per la sintesi (null = prima voce italiana).</summary>
     public string? TtsVoiceName { get; set; }
 
-    /// <summary>Mostra solo le uscite audio attive nell'elenco, così la scelta è immediata.</summary>
+    /// <summary>Mostra solo le uscite audio attive nell'elenco, cosÃ¬ la scelta Ã¨ immediata.</summary>
     public bool ShowOnlyActiveAudioDevices { get; set; } = true;
 
     /// <summary>Uscita che l'utente ha chiesto di collegare: viene selezionata automaticamente quando diventa attiva.</summary>
@@ -167,12 +176,12 @@ public sealed class AppSettings
     public int TranslationTimeoutMs { get; set; } = 4000;
 
     /// <summary>
-    /// Se true, l'app mostra un avviso quando rileva la modalità schermo intero esclusivo.
+    /// Se true, l'app mostra un avviso quando rileva la modalitÃ  schermo intero esclusivo.
     /// </summary>
     public bool WarnOnExclusiveFullscreen { get; set; } = true;
 
     /// <summary>
-    /// Modalità di fallback quando l'overlay non può essere mostrato sopra il gioco.
+    /// ModalitÃ  di fallback quando l'overlay non puÃ² essere mostrato sopra il gioco.
     /// </summary>
     public OverlayFallback OverlayFallback { get; set; } = OverlayFallback.MonitorSecondario;
 
@@ -192,13 +201,13 @@ public sealed class AppSettings
 
     /// <summary>
     /// Token GitHub personale inserito dall'utente per leggere release di repository privati.
-    /// Resta solo nel profilo Windows dell'utente: non è mai incluso negli asset pubblicati.
-    /// La variabile di ambiente GITHUB_TOKEN, se impostata, ha la priorità.
+    /// Resta solo nel profilo Windows dell'utente: non Ã¨ mai incluso negli asset pubblicati.
+    /// La variabile di ambiente GITHUB_TOKEN, se impostata, ha la prioritÃ .
     /// </summary>
     public string GitHubToken { get; set; } = string.Empty;
 
     /// <summary>
-    /// Ultimo nome utente inserito nel modulo di assistenza. Non è un account e
+    /// Ultimo nome utente inserito nel modulo di assistenza. Non Ã¨ un account e
     /// non autentica nulla: serve solo a precompilare il campo richiesto.
     /// </summary>
     public string SupportUserName { get; set; } = string.Empty;
@@ -206,14 +215,14 @@ public sealed class AppSettings
     /// <summary>
     /// URL di un server assistenza condiviso (es. https://assistenza.example.it).
     /// Vuoto = la Chat Assistenza usa il servizio locale e i file .gtiticket.
-    /// Può essere sovrascritto dalla variabile GTIT_SUPPORT_SERVER.
+    /// PuÃ² essere sovrascritto dalla variabile GTIT_SUPPORT_SERVER.
     /// </summary>
     public string SupportServerUrl { get; set; } = string.Empty;
 
     /// <summary>
     /// URL HTTPS di un manifest di aggiornamento alternativo. Vuoto = viene cercato
-    /// tra gli asset della release GitHub, esattamente come i pacchetti già pubblicati.
-    /// Può essere sovrascritto dalla variabile GITUPDATER_MANIFEST_URL.
+    /// tra gli asset della release GitHub, esattamente come i pacchetti giÃ  pubblicati.
+    /// PuÃ² essere sovrascritto dalla variabile GITUPDATER_MANIFEST_URL.
     /// </summary>
     public string UpdateManifestUrl { get; set; } = string.Empty;
 
@@ -305,7 +314,7 @@ public enum CaptureMode
 
 /// <summary>
 /// Scelta mostrata nella UI: schermo, finestra di gioco o riquadri selezionati.
-/// È una vista su CaptureMode + UseCaptureRegions, non un valore persistito.
+/// Ãˆ una vista su CaptureMode + UseCaptureRegions, non un valore persistito.
 /// </summary>
 public enum CaptureSourceKind
 {
@@ -329,7 +338,7 @@ public enum OverlayFallback
     SoloAvviso,
     MonitorSecondario,
 
-    // Valori storici conservati per compatibilità con impostazioni già salvate:
+    // Valori storici conservati per compatibilitÃ  con impostazioni giÃ  salvate:
     //SecondaryMonitorAndVoice usa il monitor secondario e la voce; SoloVoce usa la voce.
     SecondaryMonitorAndVoice,
     SoloVoce

@@ -7,6 +7,7 @@ using System.Windows;
 using System.Windows.Threading;
 using GameTranslatorIT.App.Commands;
 using GameTranslatorIT.App.Services;
+using Windows.Devices.Enumeration;
 using GameTranslatorIT.App.Views;
 using GameTranslatorIT.Capture;
 using GameTranslatorIT.Core.Models;
@@ -17,11 +18,14 @@ using GameTranslatorIT.Tts;
 
 namespace GameTranslatorIT.App.ViewModels;
 
+internal sealed record SpeechQueueItem(string Text, string? RegionId, bool AllowRepeat);
+
 public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 {
     private readonly ISettingsService _settingsService;
     private readonly ItalianSpeechService _speech = new();
     private readonly SystemVolumeController _systemVolumeController = new();
+    private DeviceInformation? _speechOutputDevice;
     private readonly OverlayWindow _overlay;
 
     private TranslationPipeline? _pipeline;
@@ -54,6 +58,13 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private readonly Dictionary<string, Queue<string>> _pendingSpeech = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> _lastSpokenByRegion = new(StringComparer.OrdinalIgnoreCase);
     private readonly object _speechHistoryGate = new();
+    private readonly System.Collections.Concurrent.ConcurrentQueue<SpeechQueueItem> _speechQueue = new();
+    private readonly SemaphoreSlim _speechSignal = new(0);
+    private CancellationTokenSource? _speechCts;
+    private Task? _speechWorker;
+    private readonly ItalianSpeechService _previewSpeech = new();
+    private CancellationTokenSource? _previewCts;
+    private bool _isPreviewSpeaking;
     private string? _speakingRegionId;
     private string? _lastSpokenRegionId;
     private string? _lastSpokenText;
@@ -425,6 +436,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public RelayCommand ToggleQuickControlCommand { get; }
     public RelayCommand ToggleSystemMuteCommand { get; }
     public RelayCommand TestVoiceCommand { get; }
+    public RelayCommand StopVoicePreviewCommand { get; }
     public RelayCommand ReplayVoiceCommand { get; }
     public RelayCommand CheckForUpdatesCommand { get; }
     public RelayCommand InstallAllLanguagesCommand { get; }
@@ -463,8 +475,11 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         OpenOverlayGeometryWindowCommand = new RelayCommand(_ => OpenOverlayGeometryWindow());
         ToggleQuickControlCommand = new RelayCommand(_ => ToggleQuickControl());
         ToggleSystemMuteCommand = new RelayCommand(_ => ToggleSystemMute());
-        TestVoiceCommand = new RelayCommand(async _ => await TestVoiceAsync());
+        TestVoiceCommand = new RelayCommand(async _ => await TestVoiceAsync(), _ => !IsPreviewSpeaking);
+        StopVoicePreviewCommand = new RelayCommand(_ => StopVoicePreview(), _ => IsPreviewSpeaking);
         ReplayVoiceCommand = new RelayCommand(async _ => await ReplayLastVoiceAsync(), _ => CanReplayVoice);
+        _speechCts = new CancellationTokenSource();
+        _speechWorker = Task.Run(() => SpeechWorkerAsync(_speechCts.Token));
         CheckForUpdatesCommand = new RelayCommand(async _ => await CheckForUpdatesAsync(true, false));
         InstallAllLanguagesCommand = new RelayCommand(async _ => await InstallMissingLanguagesAsync(false), _ => CanInstallLanguages);
         RetryFailedLanguagesCommand = new RelayCommand(async _ => await InstallMissingLanguagesAsync(true), _ => CanInstallLanguages);
@@ -985,7 +1000,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         var voiceUsable = device is { IsActive: true, Device: not null };
         var volumeUsable = device is null || device.VolumeAvailable;
         _speech.SetPlayOnAllDevices(Settings.PlayOnAllAudioDevices);
-        _speech.SetOutputDevice(voiceUsable ? device!.Device : null);
+        _speechOutputDevice = voiceUsable ? device!.Device : null;
+        _speech.SetOutputDevice(_speechOutputDevice);
 
         try
         {
@@ -1957,25 +1973,68 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         OnPropertyChanged(nameof(QuickControlVisible));
     }
 
-    /// <summary>Pronuncia una frase di prova sull'uscita audio selezionata.</summary>
+    public bool IsPreviewSpeaking
+    {
+        get => _isPreviewSpeaking;
+        private set
+        {
+            if (_isPreviewSpeaking == value) return;
+            _isPreviewSpeaking = value;
+            OnPropertyChanged(nameof(IsPreviewSpeaking));
+            Dispatch(() => { TestVoiceCommand.RaiseCanExecuteChanged(); StopVoicePreviewCommand.RaiseCanExecuteChanged(); });
+        }
+    }
+
+    /// <summary>Anteprima voce con le impostazioni correnti.</summary>
     private async Task TestVoiceAsync()
     {
-        if (!Settings.VoiceEnabled)
-        {
-            AppendLog("Prova voce non eseguita: attiva prima 'Leggi i sottotitoli a voce'.");
-            return;
-        }
-
+        if (IsPreviewSpeaking) return;
         var deviceName = SelectedAudioOutputDevice?.Name ?? "predefinito di Windows";
+        IsPreviewSpeaking = true;
+        _previewCts?.Cancel();
+        _previewCts = new CancellationTokenSource();
         try
         {
-            await _speech.SpeakAsync("Prova della voce italiana.", Settings.VoiceVolume, Settings.VoiceRate);
-            AppendLog($"Prova voce eseguita su: {deviceName}.");
+            _previewSpeech.SetOutputDevice(_speechOutputDevice);
+            _previewSpeech.SetPlayOnAllDevices(Settings.PlayOnAllAudioDevices);
+            _previewSpeech.SetVoice(Settings.TtsVoiceName);
+            var sample = BuildVoiceSample(Settings.TargetLanguage);
+            AppendLog($"Prova voce: {Settings.TtsVoiceName ?? "predefinita"} ({deviceName}).");
+            await _previewSpeech.SpeakAsync(new SpeechRequest(
+                sample, Settings.VoiceVolume, Settings.VoiceRate, Settings.VoicePitch, Settings.VoiceStyle),
+                _previewCts.Token);
+            AppendLog("Prova voce completata.");
+        }
+        catch (OperationCanceledException)
+        {
+            AppendLog("Prova voce interrotta.");
         }
         catch (Exception ex)
         {
             AppendLog($"Prova voce non riuscita su {deviceName}: {ex.Message}");
         }
+        finally
+        {
+            IsPreviewSpeaking = false;
+        }
+    }
+
+    private void StopVoicePreview()
+    {
+        _previewCts?.Cancel();
+        _previewSpeech.Stop();
+    }
+
+    private static string BuildVoiceSample(string? targetLanguage)
+    {
+        var lang = (targetLanguage ?? "").ToLowerInvariant();
+        if (lang.StartsWith("it")) return "Questa ? una prova della voce selezionata per i sottotitoli tradotti.";
+        if (lang.StartsWith("en")) return "This is a test of the selected voice for translated subtitles.";
+        if (lang.StartsWith("es")) return "Esta es una prueba de la voz seleccionada para los subt?tulos traducidos.";
+        if (lang.StartsWith("fr")) return "Ceci est un test de la voix s?lectionn?e pour les sous-titres traduits.";
+        if (lang.StartsWith("de")) return "Dies ist ein Test der ausgew?hlten Stimme f?r ?bersetzte Untertitel.";
+        if (lang.StartsWith("pt")) return "Este ? um teste da voz selecionada para as legendas traduzidas.";
+        return "Questa ? una prova della voce selezionata. This is a voice preview test.";
     }
 
     /// <summary>Riascolta manualmente l'ultima frase, senza venire bloccato dall'anti-ripetizione.</summary>
@@ -2084,7 +2143,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         if (region.MuteMode == RegionMuteMode.Accoda &&
             _pendingSpeech.TryGetValue(region.Id, out var queue) && queue.Count > 0)
         {
-            _ = SpeakQueueAsync(region.Id);
+            SpeakQueueAsync(region.Id);
         }
     }
 
@@ -2241,18 +2300,77 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             queue = new Queue<string>();
             _pendingSpeech[regionId] = queue;
         }
-
         queue.Enqueue(text);
         while (queue.Count > 30) queue.Dequeue();
     }
 
-    private async Task SpeakQueueAsync(string regionId)
+    private void EnqueueSpeech(string text, string? regionId, bool allowRepeat = false)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return;
+        _speechQueue.Enqueue(new SpeechQueueItem(text.Trim(), regionId, allowRepeat));
+        _speechSignal.Release();
+    }
+
+    private async Task SpeechWorkerAsync(CancellationToken ct)
+    {
+        while (!ct.IsCancellationRequested)
+        {
+            try { await _speechSignal.WaitAsync(ct).ConfigureAwait(false); }
+            catch (OperationCanceledException) { break; }
+            if (!_speechQueue.TryDequeue(out var item)) continue;
+
+            // Coalesce backlog: keep newest per region when queue grows too much.
+            if (_speechQueue.Count > 8)
+            {
+                var latest = new Dictionary<string, SpeechQueueItem>(StringComparer.OrdinalIgnoreCase);
+                latest[item.RegionId ?? string.Empty] = item;
+                while (_speechQueue.TryDequeue(out var next))
+                    latest[next.RegionId ?? string.Empty] = next;
+                // drain signal excess
+                while (_speechSignal.CurrentCount > 0 && _speechSignal.Wait(0)) { }
+                foreach (var v in latest.Values)
+                    await SpeakNowAsync(v, ct).ConfigureAwait(false);
+                continue;
+            }
+
+            await SpeakNowAsync(item, ct).ConfigureAwait(false);
+        }
+    }
+
+    private async Task SpeakNowAsync(SpeechQueueItem item, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(item.Text)) return;
+        if (!item.AllowRepeat && IsRepeatSpeech(item.Text, item.RegionId)) return;
+        _speakingRegionId = item.RegionId;
+        try
+        {
+            await _speech.SpeakAsync(new SpeechRequest(item.Text, Settings.VoiceVolume, Settings.VoiceRate, Settings.VoicePitch, Settings.VoiceStyle), ct)
+                .ConfigureAwait(false);
+            if (!item.AllowRepeat) RememberSpeech(item.Text, item.RegionId);
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            Dispatch(() =>
+            {
+                VoiceStatus = new ComponentStatus(ComponentState.Errore, ex.Message);
+                AppendLog($"Voce: {ex.Message}");
+            });
+        }
+        finally
+        {
+            if (string.Equals(_speakingRegionId, item.RegionId, StringComparison.OrdinalIgnoreCase))
+                _speakingRegionId = null;
+        }
+    }
+
+    private void SpeakQueueAsync(string regionId)
     {
         if (!_pendingSpeech.TryGetValue(regionId, out var queue)) return;
         while (queue.Count > 0)
         {
             if (queue.TryDequeue(out var text))
-                await SpeakSafeAsync(text, regionId);
+                EnqueueSpeech(text, regionId);
         }
     }
 
@@ -2271,37 +2389,11 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             : new ComponentStatus(ComponentState.Avviso, "Nessuna voce italiana installata in Windows");
     }
 
-    private async Task SpeakSafeAsync(string text, string? regionId = null, bool allowRepeat = false)
+    private Task SpeakSafeAsync(string text, string? regionId = null, bool allowRepeat = false)
     {
-        if (string.IsNullOrWhiteSpace(text)) return;
-
-        // La stessa frase non viene letta due volte di fila: l'utente puÃ²
-        // riascoltarla esplicitamente con il pulsante "Riascolta".
-        if (!allowRepeat && IsRepeatSpeech(text, regionId)) return;
-
-        _speakingRegionId = regionId;
-        try
-        {
-            await _speech.SpeakAsync(text, Settings.VoiceVolume, Settings.VoiceRate);
-            if (!allowRepeat) RememberSpeech(text, regionId);
-        }
-        catch (OperationCanceledException)
-        {
-            // Una nuova frase ha sostituito la lettura precedente.
-        }
-        catch (Exception ex)
-        {
-            Dispatch(() =>
-            {
-                VoiceStatus = new ComponentStatus(ComponentState.Errore, ex.Message);
-                AppendLog($"Voce: {ex.Message}");
-            });
-        }
-        finally
-        {
-            if (string.Equals(_speakingRegionId, regionId, StringComparison.OrdinalIgnoreCase))
-                _speakingRegionId = null;
-        }
+        // Legacy callers: enqueue to preserve ordering and avoid overlapping playback.
+        EnqueueSpeech(text, regionId, allowRepeat);
+        return Task.CompletedTask;
     }
 
     private bool IsRepeatSpeech(string text, string? regionId)
@@ -2522,7 +2614,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
                 return;
             }
 
-            _ = SpeakSafeAsync(args.Translated, args.RegionId);
+            EnqueueSpeech(args.Translated, args.RegionId);
         });
     }
 
@@ -2881,6 +2973,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _disposed = true;
     }
 }
+
+
 
 
 
