@@ -398,7 +398,7 @@
                         <TextBlock Text="Token GitHub (solo per release private)" Style="{StaticResource Muted}"
                                    Margin="0,10,0,4" />
                         <DockPanel>
-                            <PasswordBox x:Name="GitHubTokenBox" PasswordChar="â—" Width="360"
+                            <PasswordBox x:Name="GitHubTokenBox" PasswordChar="*" Width="360"
                                          VerticalAlignment="Center"
                                          ToolTip="Token personale con permesso di lettura del repository. Serve solo per release private." />
                             <CheckBox x:Name="ShowGitHubTokenCheck" Content="Mostra" Margin="8,0,0,0"
