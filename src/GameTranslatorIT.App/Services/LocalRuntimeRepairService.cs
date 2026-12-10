@@ -34,7 +34,7 @@ public sealed class LocalRuntimeRepairService
         if (IsPortableRuntimeComplete(TargetDirectory)) return true;
         var installed = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "GameTranslatorIT", "LibreTranslate");
-        return IsLegacyRuntimeComplete(installed);
+        return IsLegacyRuntimeComplete(installed) || IsPortableRuntimeComplete(installed);
     }
 
     public async Task<LocalRuntimeRepairResult> RepairAsync(

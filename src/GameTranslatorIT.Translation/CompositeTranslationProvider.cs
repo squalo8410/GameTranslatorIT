@@ -68,9 +68,8 @@ public sealed class CompositeTranslationProvider : ITranslationProvider
         if (_allowOnline() && onlinePair)
             return await _online.TranslateAsync(text, context, cancellationToken).ConfigureAwait(false);
 
-        throw new InvalidOperationException(
-            $"Nessun motore disponibile per {source} → {target}. " +
-            "Il modello locale non è installato e la traduzione online non è abilitata: " +
-            "apri Impostazioni → Lingue e traduzione e attiva l'opzione online.");
-    }
+                throw new InvalidOperationException(
+            $"Impossibile tradurre da {source} a {target}: il motore locale non ? pronto per questa coppia di lingue. " +
+            "Apri Impostazioni > Lingue e traduzione e premi 'Installa tutte le lingue', oppure usa 'Ripara motore locale'. " +
+            "Il fallback online va attivato solo per le lingue senza modello locale.");    }
 }

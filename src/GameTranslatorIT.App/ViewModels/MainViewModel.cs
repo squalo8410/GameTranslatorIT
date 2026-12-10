@@ -1449,18 +1449,13 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     /// </summary>
     private static bool HasLocalRuntime()
     {
-        foreach (var directory in new[]
-                 {
-                     Path.Combine(AppContext.BaseDirectory, "Runtime", "LibreTranslate"),
-                     Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                         "GameTranslatorIT", "LibreTranslate")
-                 })
-        {
-            if (File.Exists(Path.Combine(directory, "Scripts", "libretranslate.exe")) &&
-                File.Exists(Path.Combine(directory, "Scripts", "python.exe")))
-                return true;
-        }
-        return false;
+        var portable = Path.Combine(AppContext.BaseDirectory, "Runtime", "LibreTranslate");
+        if (LocalRuntimeRepairService.IsPortableRuntimeComplete(portable)) return true;
+
+        var installed = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "GameTranslatorIT", "LibreTranslate");
+        return LocalRuntimeRepairService.IsLegacyRuntimeComplete(installed) ||
+               LocalRuntimeRepairService.IsPortableRuntimeComplete(installed);
     }
 
     /// <summary>
@@ -1498,49 +1493,73 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         var portableExe = Path.Combine(portableRuntime, "Scripts", "libretranslate.exe");
         var portablePython = Path.Combine(portableRuntime, "Scripts", "python.exe");
         var portableLauncher = Path.Combine(portableRuntime, "avvia-libretranslate.py");
-        var installedExe = Path.Combine(localAppData, "GameTranslatorIT", "LibreTranslate", "Scripts", "libretranslate.exe");
-        var isPortable = File.Exists(portableExe);
+        var installedRuntime = Path.Combine(localAppData, "GameTranslatorIT", "LibreTranslate");
+        var installedExe = Path.Combine(installedRuntime, "Scripts", "libretranslate.exe");
+        var installedPython = Path.Combine(installedRuntime, "Scripts", "python.exe");
+        var installedLauncher = Path.Combine(installedRuntime, "avvia-libretranslate.py");
 
-        // I wrapper .exe generati da pip contengono il percorso assoluto della venv
-        // usata durante la build: sulle portable avviamo il Python incluso con uno
-        // script dedicato, cosÃ¬ l'app funziona anche su un altro computer.
-        var usePortablePython = isPortable && File.Exists(portablePython) &&
-            File.Exists(portableLauncher) &&
-            Directory.Exists(Path.Combine(portableRuntime, "Python"));
-        var exe = usePortablePython ? portablePython
-            : isPortable ? portableExe
-            : installedExe;
-        if (!File.Exists(exe))
+        // Se il runtime ? incompleto o assente (tipico dopo aggiornamento differenziale o installazione danneggiata),
+        // prova a ripararlo automaticamente usando la release ufficiale.
+        var portableComplete = LocalRuntimeRepairService.IsPortableRuntimeComplete(portableRuntime);
+        var legacyComplete = File.Exists(installedExe) && File.Exists(installedPython);
+        if (!portableComplete && !legacyComplete)
         {
-            AppendLog("Motore di traduzione locale non trovato: l'app funziona solo con la traduzione online. " +
-                      "Reinstalla GameTranslator IT con l'installer piÃ¹ recente (include il runtime) " +
-                      "oppure usa la copia portable.");
+            AppendLog("Motore di traduzione locale mancante o incompleto: tentativo di ripristino automatico dal pacchetto ufficiale...");
+            if (await RepairLocalRuntimeAsync(automatic: true).ConfigureAwait(false))
+            {
+                portableComplete = LocalRuntimeRepairService.IsPortableRuntimeComplete(portableRuntime);
+                legacyComplete = File.Exists(installedExe) && File.Exists(installedPython);
+                _autoStartAttempted = false; // permetti un nuovo tentativo dopo la riparazione
+            }
+        }
+
+        // Preferisci sempre Python + launcher (percorso relativo, niente wrapper .exe con path assoluti della build).
+        var usePortablePython = File.Exists(portablePython) && File.Exists(portableLauncher) &&
+            Directory.Exists(Path.Combine(portableRuntime, "Python"));
+        var useInstalledPython = !usePortablePython && File.Exists(installedPython) && File.Exists(installedLauncher) &&
+            Directory.Exists(Path.Combine(installedRuntime, "Python"));
+        var exe = usePortablePython ? portablePython
+            : useInstalledPython ? installedPython
+            : portableComplete && File.Exists(portableExe) ? portableExe
+            : legacyComplete && File.Exists(installedExe) ? installedExe
+            : string.Empty;
+        var runtimeDir = usePortablePython || File.Exists(portableExe) || portableComplete ? portableRuntime : installedRuntime;
+        var launcher = usePortablePython ? portableLauncher : installedLauncher;
+        var isPortable = usePortablePython || portableComplete || File.Exists(portableExe);
+
+        if (string.IsNullOrWhiteSpace(exe) || !File.Exists(exe))
+        {
+            var detail = $"Cartella controllata: {portableRuntime}. python={File.Exists(portablePython)}, launcher={File.Exists(portableLauncher)}, pythonHome={Directory.Exists(Path.Combine(portableRuntime, "Python"))}, libretranslate.exe={File.Exists(portableExe)}.";
+            AppendLog("Impossibile avviare il motore di traduzione locale: runtime non trovato o incompleto. " +
+                      "Soluzione: apri Impostazioni e premi 'Ripara motore locale' (serve Internet), oppure reinstalla GameTranslator IT con l'installer pi? recente. " + detail, "ERROR");
             return false;
         }
 
         try
         {
             ProcessStartInfo start;
-            if (usePortablePython)
+            var usePythonLauncher = usePortablePython || useInstalledPython;
+            if (usePythonLauncher)
             {
-                EnsurePortablePythonConfig(portableRuntime);
+                EnsurePortablePythonConfig(runtimeDir);
                 start = new ProcessStartInfo(exe)
                 {
                     UseShellExecute = false,
                     CreateNoWindow = true,
-                    WorkingDirectory = portableRuntime
+                    WorkingDirectory = runtimeDir
                 };
                 foreach (var argument in new[]
                          {
-                             portableLauncher, "--host", host, "--port", port.ToString(), "--disable-web-ui"
+                             launcher, "--host", host, "--port", port.ToString(), "--disable-web-ui"
                          })
                 {
                     start.ArgumentList.Add(argument);
                 }
-                start.EnvironmentVariables["PYTHONHOME"] = Path.Combine(portableRuntime, "Python");
+                start.EnvironmentVariables["PYTHONHOME"] = Path.Combine(runtimeDir, "Python");
             }
             else
             {
+                // Fallback legacy: wrapper .exe (pu? contenere path assoluti della build).
                 start = new ProcessStartInfo(exe, $"--host {host} --port {port} --disable-web-ui")
                 {
                     UseShellExecute = false,
@@ -1571,7 +1590,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         }
         catch (Exception ex)
         {
-            AppendLog($"Avvio automatico del servizio locale non riuscito: {ex.Message}", "ERROR");
+            AppendLog($"Impossibile avviare il motore di traduzione locale: {ex.Message}. " +
+                      "Controlla che l'antivirus non blocchi Python/LibreTranslate e usa 'Ripara motore locale' in Impostazioni.", "ERROR");
             return false;
         }
 
@@ -1583,7 +1603,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             if (check.TranslationServiceReachable) return true;
         }
 
-        AppendLog("Servizio locale non ancora pronto: le destinazioni saranno aggiornate automaticamente.");
+        AppendLog("Il motore di traduzione locale si sta avviando ma non risponde ancora. " +
+                  "Attendi qualche secondo; se il problema continua usa 'Ripara motore locale' nelle Impostazioni (Log e errori).", "WARN");
         return false;
     }
 

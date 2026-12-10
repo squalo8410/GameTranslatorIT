@@ -163,7 +163,7 @@ function New-DeltaArtifacts {
     param(
         [Parameter(Mandatory = $true)][string]$CurrentDir,
         [Parameter(Mandatory = $true)][string]$ReleaseDir,
-        [Parameter(Mandatory = $true)][string]$DeltaBase,
+        [string]$DeltaBase = '',
         [Parameter(Mandatory = $true)][string]$Version,
         [Parameter(Mandatory = $true)][string]$RepoUrl
     )
