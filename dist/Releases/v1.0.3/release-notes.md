@@ -6,6 +6,6 @@ Supporto completo alle lingue: 58 lingue selezionabili, rilevamento automatico d
 - GameTranslatorIT-Setup-1.0.3.exe (installer EXE)
 - GameTranslatorIT-Portable-1.0.3.zip (copia portable)
 - GameTranslatorIT-1.0.3.msix (pacchetto MSIX firmato)
-- File .sha256 corrispondenti per la verifica integritÃ 
+- File .sha256 corrispondenti per la verifica integrità
 
 Le impostazioni utente in %APPDATA%\\GameTranslatorIT vengono conservate.
