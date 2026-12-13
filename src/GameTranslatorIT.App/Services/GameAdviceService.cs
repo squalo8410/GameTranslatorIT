@@ -221,7 +221,36 @@ public sealed class GameAdviceService
         ["prison"] = new("la prigione", "prì-son", true),
         ["castle"] = new("il castello", "kà-sel", true),
         ["temple"] = new("il tempio", "tèm-pel", true),
-        ["ruins"] = new("le rovine", "rù-ins", true)
+        ["ruins"] = new("le rovine", "rù-ins", true),
+        ["amulet"] = new("l'amuleto", "àm-iu-let"),
+        ["medallion"] = new("il medaglione", "me-dà-lion"),
+        ["ring"] = new("l'anello", "ring"),
+        ["necklace"] = new("la collana", "nèc-les"),
+        ["sword"] = new("la spada", "sòrd"),
+        ["knife"] = new("il coltello", "nàif"),
+        ["axe"] = new("l'ascia", "èks"),
+        ["bow"] = new("l'arco", "bòu"),
+        ["arrow"] = new("la freccia", "à-rou"),
+        ["potion"] = new("la pozione", "pòu-scion"),
+        ["elixir"] = new("l'elisir", "e-lìxir"),
+        ["scroll"] = new("la pergamena", "scròul"),
+        ["spell"] = new("l'incantesimo", "spèl"),
+        ["shrine"] = new("il santuario", "scràin"),
+        ["portal"] = new("il portale", "pòr-tal"),
+        ["altar"] = new("l'altare", "àl-tar"),
+        ["tomb"] = new("la tomba", "tùm"),
+        ["grave"] = new("la tomba", "grèiv"),
+        ["dungeon"] = new("il sotterraneo", "dàn-gion", true),
+        ["ladder"] = new("la scala", "là-der"),
+        ["elevator"] = new("l'ascensore", "è-li-vèi-tor"),
+        ["console"] = new("la console", "kòn-sol"),
+        ["scanner"] = new("lo scanner", "skà-ner"),
+        ["keypad"] = new("il tastierino", "kì-pad"),
+        ["lock"] = new("la serratura", "loc"),
+        ["mirror"] = new("lo specchio", "mì-ror"),
+        ["statue"] = new("la statua", "stà-tiu"),
+        ["barrel"] = new("il barile", "bà-rel"),
+        ["bucket"] = new("il secchio", "bà-ket")
     };
 
     /// <summary>Espressioni composte frequenti, tradotte come un unico oggetto.</summary>
@@ -298,12 +327,24 @@ public sealed class GameAdviceService
             {
                 var match = candidate.Pattern.Match(sentence);
                 if (!match.Success) continue;
+
+                // La prima azione trovata fa da riserva; si preferisce però quella
+                // che indica davvero un oggetto o un luogo, così «Press E to pick
+                // up the amulet» parla dell'amuleto e non del solo tasto premuto.
+                if (rule is null)
+                {
+                    rule = candidate;
+                    actionMatch = match;
+                    actionSentence = sentence;
+                }
+
+                if (!HasUsefulTarget(sentence, match)) continue;
                 rule = candidate;
                 actionMatch = match;
                 actionSentence = sentence;
                 break;
             }
-            if (rule is not null) break;
+            if (rule is not null && actionMatch is not null && HasUsefulTarget(actionSentence, actionMatch)) break;
         }
 
         var extracted = actionMatch is null ? null : ExtractAfter(actionSentence, actionMatch);
@@ -369,9 +410,11 @@ public sealed class GameAdviceService
             else if (placeIt is not null) parts.Add($"Vai verso {placeIt}.");
             else parts.Add($"Il prossimo passo è {rule.Infinitive}.");
         }
-        else if (placeIt is not null && danger)
+        else if (danger)
         {
-            parts.Add("Attenzione: la zona è sorvegliata, avanza con cautela.");
+            parts.Add(placeIt is not null
+                ? $"Attenzione: la zona è sorvegliata, avanza con cautela verso {placeIt}."
+                : "Attenzione: ci sono nemici o pericoli, resta al riparo e non farti vedere.");
         }
         else if (objectIt is not null && placeIt is not null)
         {
@@ -425,13 +468,23 @@ public sealed class GameAdviceService
         return new GameAdvice(string.Join(" ", parts), signature, game, confident);
     }
 
+    /// <summary>
+    /// Indica se l'azione individuata è seguita da un oggetto o un luogo: serve
+    /// a preferire «pick up the amulet» a un «press» che non spiega nulla.
+    /// </summary>
+    private static bool HasUsefulTarget(string sentence, Match action)
+    {
+        var extracted = ExtractAfter(sentence, action);
+        return extracted is not null && WordRegex.IsMatch(extracted);
+    }
+
     private static string? ExtractAfter(string sentence, Match action)
     {
         var start = action.Index + action.Length;
         if (start >= sentence.Length) return null;
         var rest = sentence[start..].TrimStart(' ', ',', ';', ':', '-');
         var cut = Regex.Match(rest,
-            @"\b(?:to|at|in|into|inside|near|from|with|before|after|when|if|and|or|but|then|because)\b",
+            @"\b(?:to|at|in|into|inside|near|from|with|for|before|after|when|if|and|or|but|then|because)\b",
             RegexOptions.IgnoreCase);
         if (cut.Success) rest = rest[..cut.Index];
         rest = rest.Trim(' ', '.', '!', '?', ',', ';', ':', '"', '\'', '…');
