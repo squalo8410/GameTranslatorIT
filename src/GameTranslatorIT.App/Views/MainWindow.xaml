@@ -326,6 +326,12 @@
                             <ToggleButton Content="{Binding VoiceToggleLabel}"
                                           IsChecked="{Binding VoiceEnabled, Mode=TwoWay}"
                                           Margin="0,0,0,8" Padding="8,6" />
+                            <CheckBox Content="Consiglio di gioco dopo la traduzione"
+                                      IsChecked="{Binding GameAdviceEnabled, Mode=TwoWay}"
+                                      Margin="0,0,0,6" />
+                            <CheckBox Content="Leggi anche il consiglio ad alta voce"
+                                      IsChecked="{Binding SpeakGameAdvice, Mode=TwoWay}"
+                                      Margin="0,0,0,8" />
                             <Button Content="Pannello di controllo" Command="{Binding OpenControlPanelCommand}" Margin="0,0,0,8" />
                             <Button Content="Verifica traduzione locale" Command="{Binding TestTranslationCommand}" Margin="0,0,0,8" />
                             <Button Content="Impostazioni" Command="{Binding OpenSettingsCommand}" Margin="0,0,0,8" />
@@ -460,6 +466,9 @@
                         <TextBlock Text="Ultima traduzione italiana" Style="{StaticResource Muted}" Margin="0,10,0,2" />
                         <TextBlock Text="{Binding LastTranslatedText}" TextWrapping="Wrap"
                                    Foreground="{StaticResource App.Accent}" FontWeight="SemiBold" />
+                        <TextBlock Text="Consiglio di gioco" Style="{StaticResource Muted}" Margin="0,10,0,2" />
+                        <TextBlock Text="{Binding LastAdviceText}" TextWrapping="Wrap"
+                                   Foreground="#FFAAE18C" FontStyle="Italic" />
                     </StackPanel>
                 </Border>
 

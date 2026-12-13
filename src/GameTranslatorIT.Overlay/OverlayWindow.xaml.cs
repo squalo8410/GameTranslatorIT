@@ -52,14 +52,17 @@ public partial class OverlayWindow : Window
         var textColor = ParseColor(_settings.TextColor, Colors.White);
         var brush = new SolidColorBrush(textColor);
         var accent = new SolidColorBrush(Color.FromArgb(255, 255, 175, 70));
+        var adviceBrush = new SolidColorBrush(Color.FromRgb(170, 225, 140));
 
         foreach (var entry in _entries)
         {
             entry.FontSize = fontSize;
             entry.LineHeight = fontSize * 1.25;
             entry.OriginalFontSize = fontSize * 0.58;
+            entry.AdviceFontSize = Math.Max(12, fontSize * 0.55);
             entry.Foreground = brush;
             entry.HeaderBrush = accent;
+            entry.AdviceBrush = adviceBrush;
             entry.ShowOriginal = _settings.ShowOriginalAndTranslation;
         }
 
@@ -90,9 +93,19 @@ public partial class OverlayWindow : Window
         entry.Name = regionName;
         entry.Original = original;
         entry.Translated = translated;
+        entry.Advice = string.Empty;
         entry.ShowOriginal = showOriginal;
         entry.Muted = muted;
         entry.ModeLabel = modeLabel;
+        ApplySettings();
+    }
+
+    /// <summary>Mostra il consiglio sotto la traduzione del riquadro indicato.</summary>
+    public void ShowAdvice(string regionId, string advice)
+    {
+        var entry = _entries.FirstOrDefault(e => string.Equals(e.RegionId, regionId, StringComparison.Ordinal));
+        if (entry is null) return;
+        entry.Advice = advice ?? string.Empty;
         ApplySettings();
     }
 

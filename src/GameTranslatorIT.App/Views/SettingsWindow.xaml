@@ -328,6 +328,22 @@
 
                 <Border Style="{StaticResource Card}" Margin="0,0,0,12">
                     <StackPanel>
+                        <TextBlock Text="CONSIGLI DI GIOCO" Style="{StaticResource SubHeading}" />
+                        <CheckBox Content="Mostra un consiglio dopo la traduzione"
+                                  IsChecked="{Binding GameAdviceEnabled}" />
+                        <CheckBox Content="Leggi anche il consiglio ad alta voce (dopo la traduzione)"
+                                  IsChecked="{Binding SpeakGameAdvice}" Margin="0,6,0,0" />
+                        <TextBlock Style="{StaticResource Muted}" Margin="0,8,0,0" TextWrapping="Wrap">
+                            Il consiglio usa la battuta tradotta e il gioco in primo piano per indicare
+                            obiettivo, prossima azione, oggetto o luogo e il significato di una parola
+                            importante. Viene calcolato dopo la traduzione: se non è chiaro, lo dice
+                            invece di inventare. Non rallenta i sottotitoli.
+                        </TextBlock>
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                    <StackPanel>
                         <TextBlock Text="IMPOSTAZIONI VOCE" Style="{StaticResource SubHeading}" />
                         <TextBlock Text="Filtro / categoria voce" Style="{StaticResource Muted}" Margin="0,0,0,4" />
                         <ComboBox x:Name="VoiceFilterCombo" Width="360" HorizontalAlignment="Left" SelectionChanged="VoiceFilter_Changed"

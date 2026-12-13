@@ -1,8 +1,8 @@
-﻿<Project>
+<Project>
 
   <!-- Unica fonte di veritÃ  per la versione dell'applicazione e degli installer. -->
   <PropertyGroup>
-    <Version>1.1.19</Version>
+    <Version>1.2.0</Version>
     <AssemblyVersion>$(Version).0</AssemblyVersion>
     <FileVersion>$(Version).0</FileVersion>
     <Company>GameTranslator IT</Company>

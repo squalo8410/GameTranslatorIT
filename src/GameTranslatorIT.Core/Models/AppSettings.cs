@@ -147,6 +147,15 @@ public sealed class AppSettings
     /// <summary>Stile voce richiesto (Natural/Calm/Energetic/Clear/Default) se supportato.</summary>
     public string VoiceStyle { get; set; } = "Default";
 
+    /// <summary>
+    /// Mostra un consiglio breve legato al gioco e alla situazione attuale,
+    /// oltre alla traduzione. La generazione avviene dopo la traduzione.
+    /// </summary>
+    public bool GameAdviceEnabled { get; set; } = true;
+
+    /// <summary>Legge ad alta voce anche il consiglio, dopo la traduzione.</summary>
+    public bool SpeakGameAdvice { get; set; }
+
     /// <summary>Volume di sistema Windows mostrato e modificato dall'app (0-100).</summary>
     public int SystemVolume { get; set; } = 80;
 

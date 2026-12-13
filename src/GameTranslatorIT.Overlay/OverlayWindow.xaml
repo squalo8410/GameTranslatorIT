@@ -24,6 +24,11 @@
                                        FontFamily="{Binding UnicodeFont}" FlowDirection="{Binding TextFlow}"
                                        LineHeight="{Binding LineHeight}" Foreground="{Binding Foreground}"
                                        TextWrapping="Wrap" FontWeight="SemiBold" />
+                            <TextBlock Text="{Binding Advice}" FontSize="{Binding AdviceFontSize}"
+                                       FontFamily="{Binding UnicodeFont}" FlowDirection="{Binding BlockFlow}"
+                                       Foreground="{Binding AdviceBrush}" TextWrapping="Wrap"
+                                       Visibility="{Binding AdviceVisibility}" Margin="0,4,0,0"
+                                       FontStyle="Italic" />
                         </StackPanel>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>

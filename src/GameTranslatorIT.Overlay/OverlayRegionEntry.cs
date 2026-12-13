@@ -12,13 +12,16 @@ public sealed class OverlayRegionEntry : INotifyPropertyChanged
     private string _name = string.Empty;
     private string _original = string.Empty;
     private string _translated = string.Empty;
+    private string _advice = string.Empty;
     private string _modeLabel = string.Empty;
     private bool _muted;
     private bool _showOriginal;
     private double _fontSize = 28;
     private double _originalFontSize = 16;
+    private double _adviceFontSize = 18;
     private double _lineHeight = 35;
     private Brush _foreground = Brushes.White;
+    private Brush _adviceBrush = new SolidColorBrush(Color.FromRgb(170, 225, 140));
     private Brush _headerBrush = new SolidColorBrush(Color.FromArgb(255, 255, 170, 60));
 
     public string RegionId
@@ -58,6 +61,22 @@ public sealed class OverlayRegionEntry : INotifyPropertyChanged
             }
         }
     }
+
+    /// <summary>Consiglio breve legato alla battuta tradotta.</summary>
+    public string Advice
+    {
+        get => _advice;
+        set
+        {
+            if (Set(ref _advice, value))
+                OnPropertyChanged(nameof(AdviceVisibility));
+        }
+    }
+
+    /// <summary>Mostra la riga del consiglio solo quando c'è un testo.</summary>
+    public Visibility AdviceVisibility => string.IsNullOrWhiteSpace(Advice)
+        ? Visibility.Collapsed
+        : Visibility.Visible;
 
     /// <summary>
     /// Elenco di font con fallback per alfabeti non latini: WPF sceglie il primo
@@ -130,6 +149,12 @@ public sealed class OverlayRegionEntry : INotifyPropertyChanged
         set => Set(ref _originalFontSize, value);
     }
 
+    public double AdviceFontSize
+    {
+        get => _adviceFontSize;
+        set => Set(ref _adviceFontSize, value);
+    }
+
     public double LineHeight
     {
         get => _lineHeight;
@@ -140,6 +165,12 @@ public sealed class OverlayRegionEntry : INotifyPropertyChanged
     {
         get => _foreground;
         set => Set(ref _foreground, value);
+    }
+
+    public Brush AdviceBrush
+    {
+        get => _adviceBrush;
+        set => Set(ref _adviceBrush, value);
     }
 
     public Brush HeaderBrush

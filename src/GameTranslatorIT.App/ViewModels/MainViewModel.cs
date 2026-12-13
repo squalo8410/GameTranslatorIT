@@ -68,6 +68,10 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private string? _speakingRegionId;
     private string? _lastSpokenRegionId;
     private string? _lastSpokenText;
+    private readonly GameAdviceService _adviceService = new();
+    private readonly object _adviceGate = new();
+    private (string Source, string Translated, string RegionId, string RegionName, bool Muted, string? GameName)? _pendingAdvice;
+    private bool _adviceWorkerRunning;
     private GlobalHotkeyService? _hotkeys;
     private IntPtr _hotkeyHwnd;
     private ControlPanelWindow? _controlPanel;
@@ -80,6 +84,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private string _statusText = "Pronto";
     private string _lastSourceText = "â€”";
     private string _lastTranslatedText = "â€”";
+    private string _lastAdviceText = "Nessun consiglio ancora.";
     private ComponentStatus _captureStatus = new(ComponentState.NonInizializzato, "Non avviato");
     private ComponentStatus _ocrStatus = new(ComponentState.NonInizializzato, "Non avviato");
     private ComponentStatus _translationStatus = new(ComponentState.NonInizializzato, "Non avviato");
@@ -576,6 +581,41 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     {
         get => _lastTranslatedText;
         private set => SetField(ref _lastTranslatedText, value);
+    }
+
+    /// <summary>Ultimo consiglio di gioco mostrato nella finestra principale.</summary>
+    public string LastAdviceText
+    {
+        get => _lastAdviceText;
+        private set => SetField(ref _lastAdviceText, value);
+    }
+
+    public bool GameAdviceEnabled
+    {
+        get => Settings.GameAdviceEnabled;
+        set
+        {
+            if (Settings.GameAdviceEnabled == value) return;
+            Settings.GameAdviceEnabled = value;
+            _settingsService.Save(Settings);
+            OnPropertyChanged();
+            AppendLog(value ? "Consigli di gioco attivati." : "Consigli di gioco disattivati.");
+        }
+    }
+
+    public bool SpeakGameAdvice
+    {
+        get => Settings.SpeakGameAdvice;
+        set
+        {
+            if (Settings.SpeakGameAdvice == value) return;
+            Settings.SpeakGameAdvice = value;
+            _settingsService.Save(Settings);
+            OnPropertyChanged();
+            AppendLog(value
+                ? "Il consiglio verrà letto dopo la traduzione."
+                : "Il consiglio non verrà letto ad alta voce.");
+        }
     }
 
     public int SubtitleCount
@@ -2332,6 +2372,71 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _speechSignal.Release();
     }
 
+    /// <summary>
+    /// Mette in coda l'analisi del consiglio senza toccare la pipeline di
+    /// traduzione: se arriva una battuta nuova, quella precedente viene sostituita.
+    /// </summary>
+    private void RequestAdvice(string source, string translated, string regionId, string regionName, bool muted)
+    {
+        if (!Settings.GameAdviceEnabled) return;
+
+        var gameName = SelectedGameWindow?.Title ?? Settings.SelectedWindowTitle;
+        lock (_adviceGate)
+        {
+            _pendingAdvice = (source, translated, regionId, regionName, muted, gameName);
+            if (_adviceWorkerRunning) return;
+            _adviceWorkerRunning = true;
+        }
+
+        _ = Task.Run(AdviceWorkerAsync);
+    }
+
+    private Task AdviceWorkerAsync()
+    {
+        while (true)
+        {
+            (string Source, string Translated, string RegionId, string RegionName, bool Muted, string? GameName) request;
+            lock (_adviceGate)
+            {
+                if (_pendingAdvice is null)
+                {
+                    _adviceWorkerRunning = false;
+                    return Task.CompletedTask;
+                }
+
+                request = _pendingAdvice.Value;
+                _pendingAdvice = null;
+            }
+
+            try
+            {
+                var advice = _adviceService.Analyze(
+                    request.Source, request.Translated, request.GameName, request.RegionId);
+                if (advice is null) continue;
+
+                Dispatch(() =>
+                {
+                    if (!Settings.GameAdviceEnabled) return;
+
+                    LastAdviceText = $"[{request.RegionName}] {advice.Text}";
+                    _overlay.ShowAdvice(request.RegionId, advice.Text);
+
+                    if (!request.Muted && Settings.SpeakGameAdvice &&
+                        (Settings.VoiceEnabled || _forceVoice))
+                    {
+                        // Chiave separata: il consiglio non sostituisce la traduzione
+                        // nella coda vocale e viene letto soltanto dopo di essa.
+                        EnqueueSpeech(advice.Text, request.RegionId + ":advice");
+                    }
+                });
+            }
+            catch (Exception ex)
+            {
+                Dispatch(() => AppendLog($"Consiglio di gioco non disponibile: {ex.Message}", "WARN"));
+            }
+        }
+    }
+
     private async Task SpeechWorkerAsync(CancellationToken ct)
     {
         while (!ct.IsCancellationRequested)
@@ -2626,6 +2731,9 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
                 name,
                 muted,
                 ModeLabel(mode));
+
+            // Il consiglio viene calcolato dopo la traduzione e non la rallenta.
+            RequestAdvice(args.Source, args.Translated, args.RegionId, name, muted);
 
             if (!Settings.VoiceEnabled && !_forceVoice) return;
 
