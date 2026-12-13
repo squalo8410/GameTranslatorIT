@@ -37,7 +37,7 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 
 [Languages]
-; L'interfaccia dell'installatore ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¨ solo in italiano.
+; L'interfaccia dell'installatore è solo in italiano.
 Name: "italian"; MessagesFile: "compiler:Languages\Italian.isl"
 
 [Files]

@@ -1,4 +1,4 @@
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 
 # Installa il servizio di traduzione locale LibreTranslate (basato su Argos Translate).
 # La prima esecuzione scarica tutti i modelli di traduzione disponibili: serve connessione Internet solo in questa fase.

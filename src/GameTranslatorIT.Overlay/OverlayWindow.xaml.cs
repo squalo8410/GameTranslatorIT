@@ -109,6 +109,13 @@ public partial class OverlayWindow : Window
         ApplySettings();
     }
 
+    /// <summary>Nasconde i consigli già mostrati, ad esempio quando la funzione viene disattivata.</summary>
+    public void ClearAdvice()
+    {
+        foreach (var entry in _entries) entry.Advice = string.Empty;
+        PositionWindow();
+    }
+
     /// <summary>Aggiorna soltanto l'etichetta di muto di un riquadro già mostrato.</summary>
     public void UpdateRegionState(string regionId, string regionName, bool muted, string modeLabel)
     {

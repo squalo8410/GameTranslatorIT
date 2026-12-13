@@ -31,7 +31,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private TranslationPipeline? _pipeline;
     private ITranslationProvider _provider;
     private AvailableLanguages? _lastAvailableLanguages;
-    private string _languageHint = "Lingue in caricamentoâ€¦";
+    private string _languageHint = "Lingue in caricamento…";
     private DispatcherTimer? _languageRefreshTimer;
     private bool _languageRefreshRunning;
     private bool _autoStartAttempted;
@@ -82,15 +82,15 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private int _subtitleCount;
     private int _translationCount;
     private string _statusText = "Pronto";
-    private string _lastSourceText = "â€”";
-    private string _lastTranslatedText = "â€”";
+    private string _lastSourceText = "—";
+    private string _lastTranslatedText = "—";
     private string _lastAdviceText = "Nessun consiglio ancora.";
     private ComponentStatus _captureStatus = new(ComponentState.NonInizializzato, "Non avviato");
     private ComponentStatus _ocrStatus = new(ComponentState.NonInizializzato, "Non avviato");
     private ComponentStatus _translationStatus = new(ComponentState.NonInizializzato, "Non avviato");
     private ComponentStatus _voiceStatus = new(ComponentState.NonInizializzato, "Non inizializzato");
     private ComponentStatus _updateStatus = new(ComponentState.NonInizializzato, "Non verificato");
-    private string _updateStatusText = $"Versione {UpdateService.CurrentVersion} â€” aggiornamenti non verificati";
+    private string _updateStatusText = $"Versione {UpdateService.CurrentVersion} — aggiornamenti non verificati";
     private readonly UpdateService _updateService = new();
     private System.Threading.Timer? _updateTimer;
     private UpdateWindow? _updateWindow;
@@ -107,8 +107,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public ObservableCollection<MonitorInfo> Monitors { get; } = new();
 
     /// <summary>
-    /// Monitor selezionato per la cattura. Ãˆ una proprietÃ  notificante (non un
-    /// binding diretto a Settings) cosÃ¬ l'elenco puÃ² essere aggiornato ogni pochi
+    /// Monitor selezionato per la cattura. È una proprietà notificante (non un
+    /// binding diretto a Settings) così l'elenco può essere aggiornato ogni pochi
     /// secondi senza perdere la selezione e senza rendere la tendina inutilizzabile.
     /// </summary>
     public int SelectedMonitorIndex
@@ -129,7 +129,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     /// <summary>
     /// Riepilogo mostrato accanto al selettore: numero di monitor rilevati e
-    /// quale monitor Ã¨ selezionato (nome, ruolo e risoluzione).
+    /// quale monitor è selezionato (nome, ruolo e risoluzione).
     /// </summary>
     public string MonitorSummary
     {
@@ -140,11 +140,11 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
             var index = Settings.SelectedMonitorIndex;
             var label = count == 1 ? "monitor rilevato" : "monitor rilevati";
-            if (index < 0 || index >= count) return $"{count} {label} Â· selezione non valida";
+            if (index < 0 || index >= count) return $"{count} {label} · selezione non valida";
 
             var selected = Monitors[index];
             var role = selected.IsPrimary ? "principale" : "secondario";
-            return $"{count} {label} Â· selezionato: {selected.Name} ({role}, {selected.Bounds.Width}x{selected.Bounds.Height})";
+            return $"{count} {label} · selezionato: {selected.Name} ({role}, {selected.Bounds.Width}x{selected.Bounds.Height})";
         }
     }
 
@@ -369,7 +369,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         {
             var active = Settings.CaptureRegions.Count(r => r.Enabled);
             var muted = Settings.CaptureRegions.Count(r => r.Enabled && r.Muted);
-            return $"{active} attivi Â· {muted} silenziati su {Settings.CaptureRegions.Count}";
+            return $"{active} attivi · {muted} silenziati su {Settings.CaptureRegions.Count}";
         }
     }
 
@@ -383,10 +383,10 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         {
             var available = _lastAvailableLanguages;
             if (available is null)
-                return "Conteggio lingue in caricamentoâ€¦";
+                return "Conteggio lingue in caricamento…";
             var installed = LanguageCatalog.InstalledLocalDefinitions(available).Count;
             var missing = LanguageCatalog.MissingLocalDefinitions(available).Count;
-            return $"{installed} installate Â· {missing} mancanti Â· 8 online";
+            return $"{installed} installate · {missing} mancanti · 8 online";
         }
     }
 
@@ -533,7 +533,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             StartPendingDeviceWatch();
 
         if (Settings.WarnOnExclusiveFullscreen)
-            AppendLog("Nota: in schermo intero esclusivo l'overlay in-game non Ã¨ garantito. Usa 'finestra senza bordi' quando possibile.");
+            AppendLog("Nota: in schermo intero esclusivo l'overlay in-game non è garantito. Usa 'finestra senza bordi' quando possibile.");
 
         AppendLog($"Versione installata: {CurrentVersion}.");
         if (Settings.CheckForUpdatesOnStartup)
@@ -597,6 +597,12 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         {
             if (Settings.GameAdviceEnabled == value) return;
             Settings.GameAdviceEnabled = value;
+            if (!value)
+            {
+                lock (_adviceGate) _pendingAdvice = null;
+                _overlay.ClearAdvice();
+                LastAdviceText = "Consigli di gioco disattivati.";
+            }
             _settingsService.Save(Settings);
             OnPropertyChanged();
             AppendLog(value ? "Consigli di gioco attivati." : "Consigli di gioco disattivati.");
@@ -658,7 +664,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     {
         get => _updateStatus;
         // Il controllo aggiornamenti gira su un thread di background: la notifica
-        // di proprietÃ  deve essere marshallata sul dispatcher dell'UI.
+        // di proprietà deve essere marshallata sul dispatcher dell'UI.
         private set => Dispatch(() => SetField(ref _updateStatus, value));
     }
 
@@ -742,7 +748,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     /// <summary>Stato del dispositivo che l'utente ha chiesto di collegare.</summary>
     public string PendingDeviceMessage => string.IsNullOrWhiteSpace(Settings.PendingAudioDeviceName)
         ? "Nessuna uscita in attesa: scegli un dispositivo per usarlo come voce."
-        : $"In attesa di '{Settings.PendingAudioDeviceName}': appena diventa attivo verrÃ  selezionato automaticamente.";
+        : $"In attesa di '{Settings.PendingAudioDeviceName}': appena diventa attivo verrà selezionato automaticamente.";
 
     /// <summary>Attiva/disattiva la lettura vocale dei sottotitoli.</summary>
     public bool VoiceEnabled
@@ -761,7 +767,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
-    /// <summary>Etichetta del pulsante di modalitÃ  voce/sottotitoli.</summary>
+    /// <summary>Etichetta del pulsante di modalità voce/sottotitoli.</summary>
     public string VoiceToggleLabel => VoiceEnabled ? "VOCE ATTIVA" : "SOLO SOTTOTITOLI";
 
     /// <summary>Stato di muto dell'uscita audio selezionata.</summary>
@@ -771,7 +777,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         private set => SetField(ref _systemMuted, value);
     }
 
-    /// <summary>Vero quando il pannello di controllo rapido Ã¨ visibile.</summary>
+    /// <summary>Vero quando il pannello di controllo rapido è visibile.</summary>
     public bool QuickControlVisible => _quickControl is { IsVisible: true };
 
     /// <summary>Mostra o nasconde le uscite non attive.</summary>
@@ -818,7 +824,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
-    /// <summary>Vero quando Ã¨ presente almeno un microfono utilizzabile.</summary>
+    /// <summary>Vero quando è presente almeno un microfono utilizzabile.</summary>
     public bool HasAudioInputDevice => SelectedAudioInputDevice is not null;
 
     /// <summary>Dettaglio del microfono a cui si applica il volume.</summary>
@@ -928,7 +934,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     }
 
     /// <summary>
-    /// Tenta di collegare/abilitare l'uscita scelta. Se Windows non puÃ² farlo subito,
+    /// Tenta di collegare/abilitare l'uscita scelta. Se Windows non può farlo subito,
     /// apre le impostazioni audio e seleziona automaticamente il dispositivo appena attivo.
     /// </summary>
     public async Task<bool> ConnectAudioDeviceAsync(AudioOutputDevice device)
@@ -967,7 +973,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _settingsService.Save(Settings);
         StartPendingDeviceWatch();
         OpenWindowsAudioSettings();
-        AppendLog($"{result.Message} Ho aperto 'Impostazioni audio' di Windows: quando l'uscita sarÃ  attiva la selezionerÃ² da sola.");
+        AppendLog($"{result.Message} Ho aperto 'Impostazioni audio' di Windows: quando l'uscita sarà attiva la selezionerò da sola.");
         return false;
     }
 
@@ -1079,8 +1085,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     private void RefreshDevices()
     {
-        // Ricaricare le collection puÃ² far scattare SelectionChanged: in quel caso
-        // non deve cambiare la modalitÃ  di cattura scelta dall'utente.
+        // Ricaricare le collection può far scattare SelectionChanged: in quel caso
+        // non deve cambiare la modalità di cattura scelta dall'utente.
         _refreshingDevices = true;
         _suppressCaptureModeAutoSwitch = true;
         _suppressGameWindowApply = true;
@@ -1132,7 +1138,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     /// <summary>
     /// Aggiorna l'elenco dei monitor riutilizzando le voci invariate: la tendina
-    /// mantiene cosÃ¬ l'indice selezionato anche durante il refresh automatico.
+    /// mantiene così l'indice selezionato anche durante il refresh automatico.
     /// </summary>
     private void ReconcileMonitors(IReadOnlyList<MonitorInfo> monitors)
     {
@@ -1168,7 +1174,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     /// <summary>
     /// Trova il gioco: preferisce la finestra attiva, altrimenti la finestra
-    /// non di sistema piÃ¹ grande. Le finestre dell'app sono sempre escluse.
+    /// non di sistema più grande. Le finestre dell'app sono sempre escluse.
     /// </summary>
     public void DetectGameWindow(bool silent = false)
     {
@@ -1176,7 +1182,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         var foregroundIsGame = foreground is not null && !SystemProcesses.Contains(foreground.ProcessName);
 
         // Il rilevamento automatico non deve rubare il fuoco a un'altra app:
-        // cambia bersaglio solo quando il gioco Ã¨ davvero in primo piano.
+        // cambia bersaglio solo quando il gioco è davvero in primo piano.
         if (silent && !foregroundIsGame) return;
 
         var candidate = foregroundIsGame
@@ -1195,7 +1201,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         var handle = candidate.Handle.ToInt64();
         if (Settings.SelectedWindowHandle == handle && Settings.CaptureMode == CaptureMode.GameWindow)
         {
-            // GiÃ  selezionato: aggiorna solo le coordinate, senza riavviare la pipeline.
+            // Già selezionato: aggiorna solo le coordinate, senza riavviare la pipeline.
             _pipeline?.UpdateTargets(Monitors.ToList(), Windows.ToList());
             return;
         }
@@ -1224,7 +1230,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
 
     /// <summary>
-    /// Ricarica periodicamente l'elenco reale delle lingue. Il servizio locale puÃ²
+    /// Ricarica periodicamente l'elenco reale delle lingue. Il servizio locale può
     /// essere avviato in ritardo rispetto all'app: senza questo aggiornamento le
     /// destinazioni resterebbero segnate come "da installare" anche dopo l'avvio.
     /// </summary>
@@ -1248,7 +1254,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     /// <summary>
     /// Installa solo le coppie Argos mancanti; gli successi non vengono ripetuti.
-    /// La fonte Ã¨ l'indice giÃ  usato dall'installer, non un URL inventato.
+    /// La fonte è l'indice già usato dall'installer, non un URL inventato.
     /// </summary>
     private async Task InstallMissingLanguagesAsync(bool retryFailures)
     {
@@ -1277,19 +1283,19 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
                 _languageInstallFailures = Array.Empty<string>();
                 _languageInstallStatus = retryFailures
                     ? "Nessun fallimento da riprovare."
-                    : " tutte le lingue sono giÃ  installate ";
+                    : " tutte le lingue sono già installate ";
                 AppendLog(_languageInstallStatus.Trim());
                 return;
             }
 
-            _languageInstallStatus = $"Installazione di {candidates.Count} lingue mancanti in corsoâ€¦";
+            _languageInstallStatus = $"Installazione di {candidates.Count} lingue mancanti in corso…";
             OnPropertyChanged(nameof(LanguageInstallStatus));
 
             var progress = new Progress<LanguageInstallProgress>(update =>
             {
                 _languageInstallStatus =
-                    $"{update.CurrentLanguage} â€” {update.CompletedLanguages}/{update.TotalLanguages} Â· " +
-                    $"{installedCount + update.SucceededLanguages} installate Â· " +
+                    $"{update.CurrentLanguage} — {update.CompletedLanguages}/{update.TotalLanguages} · " +
+                    $"{installedCount + update.SucceededLanguages} installate · " +
                     $"{missing.Count - update.SucceededLanguages} mancanti";
                 OnPropertyChanged(nameof(LanguageInstallStatus));
             });
@@ -1367,7 +1373,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
                 }
                 catch (Exception)
                 {
-                    // Processo di sistema o giÃ  terminato: viene valutata solo la porta.
+                    // Processo di sistema o già terminato: viene valutata solo la porta.
                 }
 
                 if (!belongsToApp && !listeningPids.Contains(process.Id)) continue;
@@ -1499,8 +1505,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     }
 
     /// <summary>
-    /// Avvia LibreTranslate in background se Ã¨ installato ma non risponde.
-    /// L'utente non deve piÃ¹ lanciare a mano AvviaLibreTranslate.cmd.
+    /// Avvia LibreTranslate in background se è installato ma non risponde.
+    /// L'utente non deve più lanciare a mano AvviaLibreTranslate.cmd.
     /// </summary>
     private async Task<bool> EnsureLocalTranslationServiceAsync()
     {
@@ -1610,7 +1616,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             start.EnvironmentVariables["PYTHONIOENCODING"] = "utf-8";
 
             // Argos Translate legge i modelli da ARGOS_PACKAGES_DIR. La cartella
-            // predefinita del profilo puÃ² essere un junction rotto: usiamo sempre
+            // predefinita del profilo può essere un junction rotto: usiamo sempre
             // una cartella controllata dall'app, anche nell'edizione installata.
             var configuredModels = string.IsNullOrWhiteSpace(Settings.ArgosPackagesDirectory)
                 ? null
@@ -1635,7 +1641,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             return false;
         }
 
-        // Il primo avvio caricamento dei modelli puÃ² richiedere qualche secondo.
+        // Il primo avvio caricamento dei modelli può richiedere qualche secondo.
         for (var attempt = 0; attempt < 12; attempt++)
         {
             await Task.Delay(1000).ConfigureAwait(false);
@@ -1692,8 +1698,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
                 ? "Le 8 lingue senza modello usano il fallback online (testo inviato online)."
                 : "Le 8 lingue senza modello richiedono l'opzione online nelle impostazioni.";
             var hint = available.TranslationServiceReachable
-                ? $"{LanguageCatalog.TotalCount} lingue selezionabili Â· {available.TargetCodes.Count} destinazioni locali pronte. {onlineNote}"
-                : $"{LanguageCatalog.TotalCount} lingue selezionabili Â· servizio locale non raggiungibile, avvio automatico in corso. {onlineNote}";
+                ? $"{LanguageCatalog.TotalCount} lingue selezionabili · {available.TargetCodes.Count} destinazioni locali pronte. {onlineNote}"
+                : $"{LanguageCatalog.TotalCount} lingue selezionabili · servizio locale non raggiungibile, avvio automatico in corso. {onlineNote}";
 
             if (changed)
             {
@@ -1707,7 +1713,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
                     // La sostituzione della collection non tocca il binding SelectedValue,
                     // ma reimpostiamo i valori per sicurezza (una selezione sopravvissuta
-                    // a un Clear puÃ² essere stata riportata al primo elemento).
+                    // a un Clear può essere stata riportata al primo elemento).
                     Settings.SourceLanguage = currentSource;
                     Settings.TargetLanguage = currentTarget;
                     LanguageHint = hint;
@@ -1742,7 +1748,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     /// <summary>
     /// Salva le lingue scelte nella colonna sinistra e le applica senza riavviare
-    /// l'applicazione nÃ© interrompere la cattura dei sottotitoli.
+    /// l'applicazione né interrompere la cattura dei sottotitoli.
     /// </summary>
     public void SaveLanguageSettings()
     {
@@ -1750,14 +1756,14 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _settingsService.Save(Settings);
         _pipeline?.ApplyLanguageSettings();
         // Le opzioni non dipendono dalla lingua selezionata: non ricaricarle qui,
-        // altrimenti il ripristino della SelectedValue puÃ² risembrare SelectionChanged.
+        // altrimenti il ripristino della SelectedValue può risembrare SelectionChanged.
         AppendLog("Lingue aggiornate in tempo reale (nessun riavvio dell'app).");
     }
 
     /// <summary>
-    /// Applica subito il monitor scelto: se la cattura non Ã¨ ancora a schermo
+    /// Applica subito il monitor scelto: se la cattura non è ancora a schermo
     /// intero la attiva; altrimenti salva e, se necessario, riavvia la pipeline
-    /// affinchÃ© la nuova area di cattura venga usata.
+    /// affinché la nuova area di cattura venga usata.
     /// </summary>
     private void ApplyMonitorSelection()
     {
@@ -1791,7 +1797,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         SaveAndRestartIfRunning("Cattura della finestra di gioco attivata dalla scelta della finestra.");
     }
 
-    /// <summary>Salva volume e velocitÃ  della voce senza interrompere la frase in corso.</summary>
+    /// <summary>Salva volume e velocità della voce senza interrompere la frase in corso.</summary>
     public void SaveVoiceSettings()
     {
         Settings.VoiceVolume = Math.Clamp(Settings.VoiceVolume, 0, 100);
@@ -1832,7 +1838,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     }
 
     /// <summary>
-    /// Quando la traduzione Ã¨ giÃ  attiva, una nuova selezione deve essere visibile subito
+    /// Quando la traduzione è già attiva, una nuova selezione deve essere visibile subito
     /// nell'overlay, senza aspettare che OCR trovi testo in quella zona.
     /// </summary>
     private void ShowSelectedRegionPreview(CaptureRegionConfig region)
@@ -1852,7 +1858,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _overlay.ShowTranslation(
             "Area selezionata. Quando appare testo, qui vedrai la traduzione in italiano.",
             IsRunning
-                ? $"{region.Name}: in attesa di testoâ€¦"
+                ? $"{region.Name}: in attesa di testo…"
                 : $"{region.Name}: premi AVVIA TRADUZIONE per iniziare.",
             Settings.ShowOriginalAndTranslation,
             region.Id,
@@ -1862,8 +1868,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
         if (IsRunning) return;
 
-        // Se la traduzione non Ã¨ attiva mostriamo comunque il riquadro per qualche
-        // secondo: serve a confermare subito che la selezione Ã¨ stata salvata.
+        // Se la traduzione non è attiva mostriamo comunque il riquadro per qualche
+        // secondo: serve a confermare subito che la selezione è stata salvata.
         _overlayPreviewTimer ??= new DispatcherTimer { Interval = TimeSpan.FromSeconds(8) };
         _overlayPreviewTimer.Tick -= HideIdleOverlayPreview;
         _overlayPreviewTimer.Tick += HideIdleOverlayPreview;
@@ -1937,7 +1943,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             OpenControlPanel);
 
         AppendLog(attached
-            ? $"Tasti rapidi attivi: {_hotkeys.RegisteredCount} combinazioni (F1â€“F8, Ctrl+Shift+P/D)."
+            ? $"Tasti rapidi attivi: {_hotkeys.RegisteredCount} combinazioni (F1–F8, Ctrl+Shift+P/D)."
             : "Tasti rapidi non registrati: le combinazioni sono occupate da altre applicazioni.");
     }
 
@@ -2111,7 +2117,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
         if (string.IsNullOrWhiteSpace(text))
         {
-            AppendLog("Riascolto non disponibile: nessuna frase Ã¨ stata ancora letta.");
+            AppendLog("Riascolto non disponibile: nessuna frase è stata ancora letta.");
             return;
         }
 
@@ -2238,7 +2244,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         region.MuteMode = modes[(current + 1) % modes.Length];
         _settingsService.Save(Settings);
         _overlay.UpdateRegionState(region.Id, region.Name, region.Muted, ModeLabel(region.MuteMode));
-        AppendLog($"Riquadro '{region.Name}': modalitÃ  muto {ModeLabel(region.MuteMode)}.");
+        AppendLog($"Riquadro '{region.Name}': modalità muto {ModeLabel(region.MuteMode)}.");
     }
 
     public void SetRegionMode(CaptureRegionConfig? region, RegionMuteMode mode)
@@ -2247,7 +2253,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         region.MuteMode = mode;
         _settingsService.Save(Settings);
         _overlay.UpdateRegionState(region.Id, region.Name, region.Muted, ModeLabel(mode));
-        AppendLog($"Riquadro '{region.Name}': modalitÃ  muto {ModeLabel(mode)}.");
+        AppendLog($"Riquadro '{region.Name}': modalità muto {ModeLabel(mode)}.");
     }
 
     public void RemoveRegion(CaptureRegionConfig? region)
@@ -2290,7 +2296,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         {
             var confirm = MessageBox.Show(Application.Current.MainWindow,
                 $"Eliminare la selezione '{region.Name}' ({region.Coordinates})?\n\n" +
-                "Le altre selezioni restano invariate. Questa operazione non Ã¨ annullabile.",
+                "Le altre selezioni restano invariate. Questa operazione non è annullabile.",
                 "Elimina selezione", MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (confirm != MessageBoxResult.Yes) return;
         }
@@ -2592,7 +2598,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _overlay.ApplySettings();
         if (showOverlay) _overlay.Show(); else _overlay.Hide();
 
-        // Evita che OCR legga l'interfaccia dell'app o l'overlay quando la cattura Ã¨ l'intero monitor.
+        // Evita che OCR legga l'interfaccia dell'app o l'overlay quando la cattura è l'intero monitor.
         WindowCaptureExclusion.Exclude(Application.Current.MainWindow);
         WindowCaptureExclusion.Exclude(_overlay);
         if (_controlPanel is not null) WindowCaptureExclusion.Exclude(_controlPanel);
@@ -2600,8 +2606,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
         SubtitleCount = 0;
         TranslationCount = 0;
-        LastSourceText = "â€”";
-        LastTranslatedText = "â€”";
+        LastSourceText = "—";
+        LastTranslatedText = "—";
         _overlay.ClearTranslations();
         _pendingSpeech.Clear();
         _speakingRegionId = null;
@@ -2612,7 +2618,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         StatusText = "Traduzione avviata";
         AppendLog(Settings.UseCaptureRegions
             ? $"Pipeline avviata su {Settings.CaptureRegions.Count(r => r.Enabled)} riquadri attivi."
-            : "Pipeline avviata: cattura reale â†’ OCR di Windows â†’ traduzione locale â†’ overlay.");
+            : "Pipeline avviata: cattura reale → OCR di Windows → traduzione locale → overlay.");
     }
 
     private void Stop()
@@ -2649,8 +2655,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     private (ScreenRect Area, bool ShowOverlay, bool ForceVoice) ResolveOverlayFallback(ScreenRect sourceArea)
     {
-        // Il fallback serve solo quando l'overlay non puÃ² essere composto sopra il gioco
-        // (schermo intero esclusivo). Nella cattura della finestra di gioco l'overlay Ã¨
+        // Il fallback serve solo quando l'overlay non può essere composto sopra il gioco
+        // (schermo intero esclusivo). Nella cattura della finestra di gioco l'overlay è
         // sempre visibile: "Solo voce" non deve nasconderlo.
         if (Settings.CaptureMode != CaptureMode.FullScreen)
         {
@@ -2757,7 +2763,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     private void OpenSettings()
     {
-        AppendLog("Apertura impostazioniâ€¦");
+        AppendLog("Apertura impostazioni…");
         var draft = Settings.Clone();
         var pendingBefore = Settings.PendingAudioDeviceName;
         SettingsWindow window;
@@ -2784,6 +2790,12 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         Settings.EnsureCaptureRegions();
         _settingsService.Save(Settings);
         _overlay.ApplySettings();
+        if (!Settings.GameAdviceEnabled)
+        {
+            lock (_adviceGate) _pendingAdvice = null;
+            _overlay.ClearAdvice();
+            LastAdviceText = "Consigli di gioco disattivati.";
+        }
         if (!_speech.SetVoice(Settings.TtsVoiceName))
             AppendLog("Voce TTS richiesta non disponibile: uso quella predefinita.");
         _speech.SetPlayOnAllDevices(Settings.PlayOnAllAudioDevices);
@@ -2797,7 +2809,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         RefreshHotkeys();
         if (Settings.CheckForUpdatesOnStartup) StartUpdateTimer();
         else { _updateTimer?.Dispose(); _updateTimer = null; }
-        UpdateStatusText = $"Versione {CurrentVersion} â€” prossimo controllo tra {Math.Clamp(Settings.UpdateCheckIntervalHours, 1, 168)} ore.";
+        UpdateStatusText = $"Versione {CurrentVersion} — prossimo controllo tra {Math.Clamp(Settings.UpdateCheckIntervalHours, 1, 168)} ore.";
 
         _provider = CreateProvider();
         _pipeline?.UpdateProvider(_provider);
@@ -2814,11 +2826,11 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         if (automatic && _runtimeRepairAttempted) return false;
         _runtimeRepairAttempted = true;
         _runtimeRepairRunning = true;
-        _languageInstallStatus = "Riparazione del motore locale in corsoâ€¦";
+        _languageInstallStatus = "Riparazione del motore locale in corso…";
         OnPropertyChanged(nameof(LanguageInstallStatus));
         try
         {
-            AppendLog("Motore locale assente: ripristino automatico dal pacchetto ufficiale in corsoâ€¦");
+            AppendLog("Motore locale assente: ripristino automatico dal pacchetto ufficiale in corso…");
             StopTranslationProcess();
             var progress = new Progress<string>(message => AppendLog(message));
             var result = await new LocalRuntimeRepairService()
@@ -2849,7 +2861,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     {
         try
         {
-            AppendLog("Apertura log e console erroriâ€¦");
+            AppendLog("Apertura log e console errori…");
             var window = new DiagnosticWindow
             {
                 Owner = Application.Current.MainWindow
@@ -2876,15 +2888,15 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     private async Task TestTranslationAsync()
     {
-        TranslationStatus = new ComponentStatus(ComponentState.Attesa, "Verifica del servizio locale in corsoâ€¦");
+        TranslationStatus = new ComponentStatus(ComponentState.Attesa, "Verifica del servizio locale in corso…");
         try
         {
             var context = new TranslationContext(Settings.SourceLanguage, Settings.TargetLanguage,
                 Array.Empty<string>(), Array.Empty<string>(), null);
             var result = await _provider.TranslateAsync("Hello world", context, CancellationToken.None);
             TranslationStatus = new ComponentStatus(ComponentState.Pronto,
-                $"{result.ProviderName} â€” esito: {result.TranslatedText}");
-            AppendLog($"Verifica traduzione riuscita: 'Hello world' â†’ '{result.TranslatedText}' ({result.ProviderName}).");
+                $"{result.ProviderName} — esito: {result.TranslatedText}");
+            AppendLog($"Verifica traduzione riuscita: 'Hello world' → '{result.TranslatedText}' ({result.ProviderName}).");
         }
         catch (Exception ex)
         {
@@ -2910,7 +2922,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         try
         {
             UpdateStatus = new ComponentStatus(ComponentState.Attivo, "Verifica in corso");
-            UpdateStatusText = "Verifica aggiornamenti in corsoâ€¦";
+            UpdateStatusText = "Verifica aggiornamenti in corso…";
 
             var result = await _updateService.CheckAsync(Settings.GitHubToken).ConfigureAwait(false);
             if (!result.Success)
@@ -2993,7 +3005,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         try
         {
             UpdateStatus = new ComponentStatus(ComponentState.Attivo, "Download aggiornamento");
-            UpdateStatusText = "Download e verifica dell'aggiornamentoâ€¦";
+            UpdateStatusText = "Download e verifica dell'aggiornamento…";
 
             var delta = new DeltaUpdateService();
             // Se il runtime locale manca (installazione EXE vecchia senza Python),
@@ -3009,7 +3021,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             if (!result.Applied)
             {
                 // Nessun manifest per questo canale: si usa comunque il pacchetto
-                // completo giÃ  pubblicato, con SHA256 e rollback esistenti.
+                // completo già pubblicato, con SHA256 e rollback esistenti.
                 reporting.Report($"{result.Message} Si usa il pacchetto completo.");
                 await _updateService.DownloadAndApplyAsync(info, Settings.GitHubToken, reporting).ConfigureAwait(false);
             }
@@ -3022,7 +3034,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             // altrimenti resterebbero bloccati durante la sostituzione.
             StopTranslationProcess();
             _settingsService.Save(Settings);
-            AppendLog($"Aggiornamento {info.Version} scaricato e verificato. Riavvio in corsoâ€¦");
+            AppendLog($"Aggiornamento {info.Version} scaricato e verificato. Riavvio in corso…");
             Dispatch(() => Application.Current.Shutdown());
         }
         catch (Exception ex)
@@ -3043,7 +3055,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     {
         Settings.SkippedVersion = version;
         _settingsService.Save(Settings);
-        AppendLog($"Aggiornamento {version} ignorato. SarÃ  riproposto alla versione successiva.");
+        AppendLog($"Aggiornamento {version} ignorato. Sarà riproposto alla versione successiva.");
         UpdateStatusText = $"Versione {version} ignorata";
         UpdateStatus = new ComponentStatus(ComponentState.Disabilitato, UpdateStatusText);
     }

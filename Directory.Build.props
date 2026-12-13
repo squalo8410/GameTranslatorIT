@@ -1,6 +1,6 @@
 <Project>
 
-  <!-- Unica fonte di veritÃ  per la versione dell'applicazione e degli installer. -->
+  <!-- Unica fonte di verità per la versione dell'applicazione e degli installer. -->
   <PropertyGroup>
     <Version>1.2.0</Version>
     <AssemblyVersion>$(Version).0</AssemblyVersion>
